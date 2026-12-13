@@ -259,7 +259,7 @@ namespace boost { namespace application {
             aspects_.erase(ti);
 
          aspects_.insert(std::make_pair(ti, asp));
-         return csbl::shared_ptr<T>();
+         return temp;
       }
 
       /*!
@@ -400,7 +400,7 @@ namespace boost { namespace application {
        * \throw Nothing.
        */
       bool empty() const {
-         return (size() != 0);
+         return size() == 0;
       }
 
       /*!

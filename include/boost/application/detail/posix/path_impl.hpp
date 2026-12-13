@@ -26,7 +26,12 @@ namespace boost { namespace application { namespace detail {
         filesystem::path full_path_;
         
         boost::filesystem::path path_from_me(boost::system::error_code &ec)  {
+#if BOOST_APPLICATION_WASM
+            ec.clear();
+            return boost::filesystem::path();
+#else
             return boost::filesystem::read_symlink("/proc/self/exe", ec);
+#endif
         }
 
         boost::filesystem::path getenv(const char* env_name)

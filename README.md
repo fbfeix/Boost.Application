@@ -29,6 +29,10 @@ We have the following open issues:
 
 Thanks a lot
 
+### Documentation
+
+* [Configuration sources](doc/sources.md) — server mode is the POSIX daemon. INI, XML, PropertyTree JSON and Boost.JSON fill either a string map or a `BOOST_DESCRIBE_STRUCT` class. An unused parser is not compiled.
+
 ### Introduction
 
 Boost.Application provides a application environment, or start point to any people that want a basic infrastructure to build an system application on Windows or Unix Variants (e.g. Linux, MacOS).

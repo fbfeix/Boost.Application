@@ -262,7 +262,8 @@ BOOST_AUTO_TEST_CASE(aspect_map)
 
       res = my_aspect_map.exchange<my_msg_aspect_test>(boost::make_shared<my_msg_aspect_test>("HI:HI"));
 
-      BOOST_CHECK(res.get() == 0);
+      BOOST_CHECK(res.get() != 0);
+      BOOST_CHECK(res->say_hi() == "HI");
       BOOST_CHECK(my_aspect_map.size() == 1);
       BOOST_CHECK(my_aspect_map.find<my_msg_aspect_test>()->say_hi() == "HI:HI");
    }
@@ -312,7 +313,7 @@ BOOST_AUTO_TEST_CASE(aspect_map)
       application::aspect_map my_aspect_map;
       my_aspect_map.insert<my_msg_aspect_test>(boost::make_shared<my_msg_aspect_test>("HI"));
 
-      BOOST_CHECK(my_aspect_map.empty());
+      BOOST_CHECK(!my_aspect_map.empty());
    }
 
    // clear
@@ -322,7 +323,7 @@ BOOST_AUTO_TEST_CASE(aspect_map)
 
       my_aspect_map.clear();
 
-      BOOST_CHECK(!my_aspect_map.empty());
+      BOOST_CHECK(my_aspect_map.empty());
    }
 
    // concurrent acces test

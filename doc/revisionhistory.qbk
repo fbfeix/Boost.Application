@@ -6,6 +6,12 @@
 
 [section Revision History]
 
+[h5 Unreleased]
+
+On POSIX, server mode is a daemon again. `setup(const configuration&)` runs before the fork. INI, JSON, XML and Program_options are selected by the tag passed to `load`. A translation unit that does not include the header does not compile that parser.
+
+`load` also fills a class marked with `BOOST_DESCRIBE_STRUCT`. INI, XML and PropertyTree JSON share that walk. Boost.JSON uses `value_to` from its own header.
+
 [h5 0.4.10]
 
 Starting with version 0.4.10 the plug-in module has been moved to a new library, called Boost.Plugin.

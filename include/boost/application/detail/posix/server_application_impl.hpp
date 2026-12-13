@@ -87,20 +87,20 @@ namespace boost { namespace application {
          : application_impl(context)
          , main_(main)
       {
-         // ver 1
-#if defined( USE_DAEMONIZE_VER_1 )
-         process_id_ = daemonize(ec);
-#else        
-         if(daemon(0, 0, ec) < 0)
-         {
+#if BOOST_APPLICATION_WASM
+         (void)ec;
+         (void)sb;
+         process_id_ = getpid();
+#else
+         // Server mode is the POSIX daemon: double fork, session, cwd /.
+         // setup() has already run, so config is read before the fork.
+         if (daemon(0, 0, ec) < 0) {
             ec = last_error_code();
             return;
          }
-         
          process_id_ = getpid();
+         sb.start();
 #endif
-         
-         sb.start(); // need be started after daemonize
       }
 
       int run()

@@ -14,6 +14,8 @@ This kind of application is a usual Interactive Terminal application.
 
 [section Server Application]
 This kind of application generates a Service (Windows), or a background process/Daemon (Unix).
+
+On POSIX, server mode double-forks: new session, working directory `/`, standard streams on `/dev/null`. `setup(const configuration&)` runs before that fork when the application provides the method and the context holds a `configuration`. See [link application.sources Configuration sources].
 [endsect]
 
 [note Both versions can be extended using the plugin system provided by library (see [@../html/boost_application/other_features.html#plugin_system 'Extending Application'])

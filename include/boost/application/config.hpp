@@ -116,6 +116,16 @@
 #   endif
 #endif
 
+// WASM has no process signals, no advisory file lock and no /proc/self/exe.
+// A translation unit can force the same path with -DBOOST_APPLICATION_WASM=1.
+#if !defined(BOOST_APPLICATION_WASM)
+#   if defined(__EMSCRIPTEN__) || defined(__wasm__)
+#      define BOOST_APPLICATION_WASM 1
+#   else
+#      define BOOST_APPLICATION_WASM 0
+#   endif
+#endif
+
 // check if compiler provide some STL features of c++11
 // that we use by the library, else use boost.
 

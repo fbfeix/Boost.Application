@@ -28,6 +28,8 @@
 #include <boost/application/config.hpp>
 #include <boost/application/detail/csbl.hpp>
 #include <boost/application/context.hpp>
+#include <boost/application/aspects/configuration.hpp>
+#include <boost/application/aspects/reload_handler.hpp>
 
 #include <boost/noncopyable.hpp>
 #include <boost/utility/enable_if.hpp>
@@ -84,7 +86,9 @@ namespace boost { namespace application {
       public:     
          // handlers that we will check
          // (look for, rule)
-         MEMBER_HANDLER_EXIST(stop, has_stop); 
+         MEMBER_HANDLER_EXIST(stop, has_stop);
+         MEMBER_HANDLER_EXIST(reload, has_reload);
+         MEMBER_HANDLER_EXIST(setup, has_configuration_setup); 
          // platform dependent 
          // pause and resume is only available on windows
 #        if defined( BOOST_WINDOWS_API )
@@ -197,6 +201,12 @@ namespace boost { namespace application {
       auto_handler(global_context_ptr cxt, uuids::uuid& appid)
          : base_selector(*cxt.get(), appid) { }
 
+      void setup(const configuration& cfg) {
+         configuration_setup_<
+            has_configuration_setup<
+               Application, void (Application::*)(const configuration&)>::value>(cfg);
+      }
+
    protected:
 
       // setup context fro common handlers
@@ -208,6 +218,15 @@ namespace boost { namespace application {
                   handler<bool>::make_callback(*this, 
                      &auto_handler::stop_handler_<
                         has_stop<Application, bool(Application::*)()>::value
+                           > )));
+         }
+
+         if(has_reload<Application, bool(Application::*)()>::value) {
+            cxt.insert<reload_handler>(
+               csbl::make_shared<reload_handler_default_behaviour>(
+                  handler<bool>::make_callback(*this,
+                     &auto_handler::reload_handler_<
+                        has_reload<Application, bool(Application::*)()>::value
                            > )));
          }
   
@@ -258,8 +277,28 @@ namespace boost { namespace application {
       typename boost::enable_if_c<!Enable, bool>::type 
          stop_handler_() {
          return false; 
-      } 
-    
+      }
+
+      template<bool Enable>
+      typename boost::enable_if_c< Enable, bool>::type
+         reload_handler_() {
+         return Application::reload();
+      }
+
+      template<bool Enable>
+      typename boost::enable_if_c<!Enable, bool>::type
+         reload_handler_() { return false; }
+
+      template<bool Enable>
+      typename boost::enable_if_c< Enable, void>::type
+         configuration_setup_(const configuration& cfg) {
+         Application::setup(cfg);
+      }
+
+      template<bool Enable>
+      typename boost::enable_if_c<!Enable, void>::type
+         configuration_setup_(const configuration&) {}
+
       // platform dependent
       // pause and resume is only available on windows       
 #     if defined( BOOST_WINDOWS_API ) 
