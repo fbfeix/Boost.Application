@@ -8,8 +8,8 @@
 
 // -----------------------------------------------------------------------------
 //
-// Optional. Include this only when Boost.Program_options is available.
-// The rest of the library does not include it.
+// Include this only when the call site passes program_options_config.
+// Boost.Program_options is not included by any other header.
 
 #ifndef BOOST_APPLICATION_PROGRAM_OPTIONS_ASPECT_HPP
 #define BOOST_APPLICATION_PROGRAM_OPTIONS_ASPECT_HPP
@@ -22,15 +22,20 @@
 
 namespace boost { namespace application {
 
-   // Parses arguments[1..argc). Boost.Program_options treats the vector as
-   // the argument list without the program name.
+   // Compile-time tag. Passing it to load() is what pulls this function in.
+   struct program_options_config {};
+
+   // Fills variables from arguments[1..argc). The map stays mutable; copy the
+   // values out if the application wants them fixed. Description is the
+   // caller's options_description, so the set of options is not baked in here.
    template <typename Description, typename Variables>
-   void parse_command_line(args& arguments, const Description& description,
+   void load(program_options_config, args& arguments, const Description& description,
       Variables& variables)
    {
       std::vector<args::string_type> values = arguments.arg_vector();
-      if (!values.empty())
+      if (!values.empty()) {
          values.erase(values.begin());
+      }
 
       namespace options = boost::program_options;
       options::store(

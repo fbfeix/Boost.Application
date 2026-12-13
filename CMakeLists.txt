@@ -24,7 +24,10 @@ function(application_test source target)
 endfunction()
 
 application_test(aspect_map_contract_test aspect_map_contract)
-application_test(foreground_server_test foreground_server)
+application_test(daemon_server_test daemon_server)
+application_test(ini_config_test ini_config)
+application_test(json_config_test json_config)
+application_test(xml_config_test xml_config)
 application_test(instance_lock_test instance_lock)
 application_test(wasm_guard_test wasm_guard)
 

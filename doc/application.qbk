@@ -23,6 +23,7 @@
 [include roadmap.qbk]
 [include context.qbk]
 [include aspects.qbk]
+[include sources.qbk]
 [include useaspecthandler.qbk]
 [include handlingerrors.qbk]
 [include tutorial.qbk]

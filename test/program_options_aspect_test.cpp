@@ -2,6 +2,12 @@
 
 #include <boost/application/aspects/program_options.hpp>
 
+#if defined(BOOST_PROPERTY_TREE_INI_PARSER_HPP_INCLUDED) \
+    || defined(BOOST_PROPERTY_TREE_JSON_PARSER_HPP_INCLUDED) \
+    || defined(BOOST_PROPERTY_TREE_XML_PARSER_HPP_INCLUDED)
+#error program_options translation unit pulled in a file parser
+#endif
+
 #include <boost/program_options.hpp>
 
 int main() {
@@ -15,7 +21,11 @@ int main() {
 
     boost::application::args arguments(3, argv);
     boost::program_options::variables_map variables;
-    boost::application::parse_command_line(arguments, description, variables);
+    boost::application::load(
+        boost::application::program_options_config{}, arguments, description, variables);
     CHECK(variables["port"].as<int>() == 8080);
+
+    variables.clear();
+    CHECK(variables.empty());
     return failures == 0 ? 0 : 1;
 }

@@ -87,14 +87,19 @@ namespace boost { namespace application {
          : application_impl(context)
          , main_(main)
       {
-         // The process stays in the foreground. Forking here used to detach
-         // the server from the caller and from the test that launched it.
+#if BOOST_APPLICATION_WASM
          (void)ec;
-         process_id_ = getpid();
-#if !BOOST_APPLICATION_WASM
-         sb.start();
-#else
          (void)sb;
+         process_id_ = getpid();
+#else
+         // Server mode is the POSIX daemon: double fork, session, cwd /.
+         // setup() has already run, so config is read before the fork.
+         if (daemon(0, 0, ec) < 0) {
+            ec = last_error_code();
+            return;
+         }
+         process_id_ = getpid();
+         sb.start();
 #endif
       }
 
