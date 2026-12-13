@@ -24,6 +24,7 @@
 [include context.qbk]
 [include aspects.qbk]
 [include sources.qbk]
+[include update.qbk]
 [include useaspecthandler.qbk]
 [include handlingerrors.qbk]
 [include tutorial.qbk]

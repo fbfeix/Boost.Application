@@ -24,6 +24,7 @@ Two further libraries are used only by the translation unit that includes the ma
 * Boost.Describe for filling a class from those three headers. It is header-only. The class is marked with `BOOST_DESCRIBE_STRUCT`.
 * Boost.JSON for `boost_json_config.hpp`. That translation unit must link `boost_json`.
 * Boost.Program_options for `program_options.hpp`. That translation unit must link `boost_program_options`.
+* `update.hpp` is header-only. It hashes with its own SHA-256 and does not add a library.
 
 [endsect]
 

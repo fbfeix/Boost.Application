@@ -30,6 +30,7 @@ application_test(json_config_test json_config)
 application_test(xml_config_test xml_config)
 application_test(described_config_test described_config)
 application_test(instance_lock_test instance_lock)
+application_test(update_test update)
 application_test(wasm_guard_test wasm_guard)
 
 find_library(BOOST_JSON boost_json)
