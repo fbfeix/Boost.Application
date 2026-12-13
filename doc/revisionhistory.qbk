@@ -12,6 +12,8 @@ On POSIX, server mode is a daemon again. `setup(const configuration&)` runs befo
 
 `load` also fills a class marked with `BOOST_DESCRIBE_STRUCT`. INI, XML and PropertyTree JSON share that walk. Boost.JSON uses `value_to` from its own header.
 
+`update.hpp` installs a full image or a delta. The package carries the SHA-256 of the result. `update_service` replaces the running executable and can re-execute it.
+
 [h5 0.4.10]
 
 Starting with version 0.4.10 the plug-in module has been moved to a new library, called Boost.Plugin.
