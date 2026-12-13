@@ -13,9 +13,13 @@
 // load() for its tag is called:
 //
 //   aspects/ini_config.hpp
-//   aspects/json_config.hpp
+//   aspects/json_config.hpp          (PropertyTree JSON, flat string map)
 //   aspects/xml_config.hpp
+//   aspects/boost_json_config.hpp    (Boost.JSON into a described class)
 //   aspects/program_options.hpp
+//
+// The three PropertyTree headers and Boost.JSON also fill a class marked
+// with BOOST_DESCRIBE_STRUCT when load() is given that object.
 
 #ifndef BOOST_APPLICATION_CONFIGURATION_ASPECT_HPP
 #define BOOST_APPLICATION_CONFIGURATION_ASPECT_HPP

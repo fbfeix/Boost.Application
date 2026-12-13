@@ -21,6 +21,8 @@ Furthermore, some of the examples also require the Boost.Program_options librari
 Two further libraries are used only by the translation unit that includes the matching header. See [link application.sources Configuration sources].
 
 * Boost.PropertyTree for `ini_config.hpp`, `json_config.hpp` and `xml_config.hpp`. It is header-only.
+* Boost.Describe for filling a class from those three headers. It is header-only. The class is marked with `BOOST_DESCRIBE_STRUCT`.
+* Boost.JSON for `boost_json_config.hpp`. That translation unit must link `boost_json`.
 * Boost.Program_options for `program_options.hpp`. That translation unit must link `boost_program_options`.
 
 [endsect]

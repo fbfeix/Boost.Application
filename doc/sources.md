@@ -37,6 +37,42 @@ Pass `json_config{}` or `xml_config{}` the same way. One translation unit compil
 
 An INI section `[server]` and a key `port` become `server.port`. A JSON object `{"server":{"port":"80"}}` becomes the same key. JSON numbers and booleans are stored as text, so `82` is the string `"82"`. XML keeps the document element in the path: `<root><port>80</port></root>` is `root.port`. Attributes are skipped.
 
+## A described class
+
+The same three tags also write into a class marked with `BOOST_DESCRIBE_STRUCT`. The member name is the key. A nested described member is a section or an object. A missing key keeps the value already in the object. Public inherited members are included. `bool` accepts `true`, `false`, `yes`, `no`, `1` and `0`. A described enum accepts its enumerator name.
+
+```cpp
+struct server_section {
+    int port = 8080;
+    std::string name = "demo";
+};
+BOOST_DESCRIBE_STRUCT(server_section, (), (port, name))
+
+struct app_config {
+    server_section server;
+    int retries = 3;
+};
+BOOST_DESCRIBE_STRUCT(app_config, (), (server, retries))
+
+app_config cfg;
+boost::application::load(boost::application::ini_config{}, input, cfg);
+```
+
+`json_config` is still PropertyTree: the number is text and then converted into the member. One XML document element that is not itself a member is skipped, so `<root><port>80</port></root>` fills a class that has `port`. A failed conversion leaves `cfg` unchanged.
+
+## Boost.JSON
+
+Boost.JSON is a different library from PropertyTree. Include it only when the call uses `boost_json_config`, and link `boost_json`.
+
+```cpp
+#include <boost/application/aspects/boost_json_config.hpp>
+
+app_config cfg;
+boost::application::load(boost::application::boost_json_config{}, input, cfg);
+```
+
+`load` calls `boost::json::value_to`. Numbers stay numbers. Every described member has to be present, and an extra key is an error. On failure `cfg` stays as it was.
+
 ## Program_options
 
 ```cpp

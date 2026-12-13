@@ -31,7 +31,7 @@ Thanks a lot
 
 ### Documentation
 
-* [Configuration sources](doc/sources.md) — server mode is the POSIX daemon. INI, JSON, XML and Program_options are chosen by the `load` call, so an unused parser is not compiled.
+* [Configuration sources](doc/sources.md) — server mode is the POSIX daemon. INI, XML, PropertyTree JSON and Boost.JSON fill either a string map or a `BOOST_DESCRIBE_STRUCT` class. An unused parser is not compiled.
 
 ### Introduction
 
