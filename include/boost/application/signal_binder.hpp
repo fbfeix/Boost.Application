@@ -26,6 +26,7 @@
 // #include <boost/thread/thread.hpp>
 
 #include <boost/application/aspects/termination_handler.hpp>
+#include <boost/application/aspects/reload_handler.hpp>
 #include <boost/application/aspects/limit_single_instance.hpp>
 #include <boost/application/aspects/wait_for_termination_request.hpp>
 
@@ -300,6 +301,10 @@ namespace boost { namespace application {
 
       virtual void register_signals(boost::system::error_code& ec)
       {
+#if BOOST_APPLICATION_WASM
+         (void)ec;
+         return;
+#endif
          csbl::shared_ptr<termination_handler> th
             = setup_termination_behaviour();
 
@@ -317,6 +322,12 @@ namespace boost { namespace application {
 
             bind(SIGABRT, th->get_handler(), cb, ec);
             if(ec) return;
+         }
+
+         csbl::shared_ptr<reload_handler> rh = context_.find<reload_handler>();
+         if(rh)
+         {
+            bind(SIGHUP, rh->get_handler(), ec);
          }
       }
 

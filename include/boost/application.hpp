@@ -25,6 +25,8 @@
 #include <boost/application/aspects/wait_for_termination_request.hpp>
 #include <boost/application/aspects/path.hpp>
 #include <boost/application/aspects/termination_handler.hpp>
+#include <boost/application/aspects/reload_handler.hpp>
+#include <boost/application/aspects/configuration.hpp>
 #include <boost/application/aspects/process_id.hpp>
 
 #ifdef BOOST_HAS_PRAGMA_ONCE

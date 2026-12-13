@@ -27,6 +27,7 @@
 #include <boost/application/aspects/run_mode.hpp>
 #include <boost/application/aspects/path.hpp>
 #include <boost/application/aspects/process_id.hpp>
+#include <boost/application/aspects/configuration.hpp>
 
 // platform dependent
 #if defined( BOOST_WINDOWS_API )
@@ -38,6 +39,20 @@
 #endif
 
 namespace boost { namespace application {
+
+   template <typename Application>
+   auto invoke_configuration_setup(Application& app, context& context, int)
+      -> decltype(app.setup(*context.find<configuration>()), void())
+   {
+      csbl::shared_ptr<configuration> cfg = context.find<configuration>();
+      if(cfg)
+         app.setup(*cfg);
+   }
+
+   template <typename Application>
+   void invoke_configuration_setup(Application&, context&, long)
+   {
+   }
 
    /*!
     * \brief This class hold a 'server' application mode system.
@@ -105,6 +120,8 @@ namespace boost { namespace application {
                csbl::make_shared<path>());
                
          // need be created after run_mode, status
+
+         invoke_configuration_setup(myapp, context, 0);
 
          impl_.reset(new server_application_impl(
             boost::bind( &Application::operator(), &myapp), sm,

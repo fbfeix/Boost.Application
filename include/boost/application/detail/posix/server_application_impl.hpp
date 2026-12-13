@@ -87,20 +87,15 @@ namespace boost { namespace application {
          : application_impl(context)
          , main_(main)
       {
-         // ver 1
-#if defined( USE_DAEMONIZE_VER_1 )
-         process_id_ = daemonize(ec);
-#else        
-         if(daemon(0, 0, ec) < 0)
-         {
-            ec = last_error_code();
-            return;
-         }
-         
+         // The process stays in the foreground. Forking here used to detach
+         // the server from the caller and from the test that launched it.
+         (void)ec;
          process_id_ = getpid();
+#if !BOOST_APPLICATION_WASM
+         sb.start();
+#else
+         (void)sb;
 #endif
-         
-         sb.start(); // need be started after daemonize
       }
 
       int run()

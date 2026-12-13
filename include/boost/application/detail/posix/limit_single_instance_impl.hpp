@@ -23,11 +23,14 @@
 #include <boost/uuid/uuid.hpp>
 #include <boost/uuid/uuid_io.hpp>
 #include <boost/lexical_cast.hpp>
-//#include <boost/application/limit_single_instance.hpp>
-#include <boost/interprocess/shared_memory_object.hpp>
-#include <boost/scoped_ptr.hpp>
+#include <boost/filesystem/path.hpp>
+#include <boost/filesystem/operations.hpp>
 
+#include <cerrno>
 #include <cstdlib>
+
+#include <fcntl.h>
+#include <unistd.h>
 
 namespace boost { namespace application {
 
@@ -42,6 +45,7 @@ namespace boost { namespace application {
 
       limit_single_instance_impl_()
          : owns_lock_(false)
+         , fd_(-1)
       {
       }
 
@@ -50,43 +54,57 @@ namespace boost { namespace application {
          release();
       }
 
-      // If the thread acquires ownership of the mutex,
-      // returns true, if the another thread has ownership
-      // of the mutex, returns false.
+      // Returns true when another process already holds the lock.
       bool lock(const uuids::uuid& instance_id, boost::system::error_code &ec)
       {
+#if BOOST_APPLICATION_WASM
+         (void)instance_id;
+         (void)ec;
+         owns_lock_ = false;
+         return false;
+#else
          name_ =
             boost::to_upper_copy(boost::lexical_cast<string_type>(instance_id));
+         const boost::filesystem::path path =
+            boost::filesystem::temp_directory_path() /
+            (string_type("boost.application.") + name_ + ".lock");
 
-         try
-         {
-            create_shared_memory_or_die_.reset(
-               new interprocess::shared_memory_object(
-               interprocess::create_only, name_.c_str(),
-               interprocess::read_write));
-
-            owns_lock_ = false; // we lock now
+         fd_ = ::open(path.c_str(), O_CREAT | O_RDWR, 0600);
+         if (fd_ < 0) {
+            ec = last_error_code();
+            owns_lock_ = false;
+            return false;
          }
-         catch(...)
-         {
-            // executable is already running
+
+         struct flock lock = {};
+         lock.l_type = F_WRLCK;
+         lock.l_whence = SEEK_SET;
+         if (::fcntl(fd_, F_SETLK, &lock) == 0) {
+            owns_lock_ = false;
+            return false;
+         }
+
+         const int error = errno;
+         ::close(fd_);
+         fd_ = -1;
+         if (error == EAGAIN || error == EACCES) {
             owns_lock_ = true;
+            return true;
          }
 
-         return owns_lock_;
+         ec = boost::system::error_code(error, boost::system::system_category());
+         owns_lock_ = false;
+         return false;
+#endif
       }
 
       void release(bool force = false)
       {
-         if(force) {
-            interprocess::shared_memory_object::remove(name_.c_str()); owns_lock_ = false; return;
+         (void)force;
+         if (fd_ >= 0) {
+            ::close(fd_);
+            fd_ = -1;
          }
-         
-         // if I create it, I can remove it
-         if(owns_lock_ == true) {
-            interprocess::shared_memory_object::remove(name_.c_str());
-         }
-
          owns_lock_ = false;
       }
 
@@ -98,11 +116,8 @@ namespace boost { namespace application {
    private:
 
       string_type name_;
-
-      boost::
-         scoped_ptr<interprocess::shared_memory_object> create_shared_memory_or_die_;
-
       bool owns_lock_;
+      int fd_;
    };
 
 

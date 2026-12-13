@@ -1,10 +1,8 @@
 #include "check.hpp"
 
-#include <boost/application/runtime/program_options.hpp>
+#include <boost/application/aspects/program_options.hpp>
 
 #include <boost/program_options.hpp>
-
-#include <string>
 
 int main() {
     char program[] = "app";

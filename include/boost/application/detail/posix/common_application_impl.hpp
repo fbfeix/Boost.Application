@@ -45,6 +45,7 @@ namespace boost { namespace application {
          : application_impl(context)
          , main_(main)
       {
+         (void)ec;
          sb.start();
       }
 

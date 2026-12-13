@@ -1,8 +1,8 @@
 // Copyright 2026 Felix Astner
 // Distributed under the Boost Software License, Version 1.0.
 
-#ifndef BOOST_APPLICATION_RUNTIME_CONFIG_HPP
-#define BOOST_APPLICATION_RUNTIME_CONFIG_HPP
+#ifndef BOOST_APPLICATION_CONFIGURATION_ASPECT_HPP
+#define BOOST_APPLICATION_CONFIGURATION_ASPECT_HPP
 
 #include <cctype>
 #include <cerrno>
@@ -18,32 +18,32 @@
 #include <utility>
 #include <vector>
 
-namespace boost::application {
+namespace boost { namespace application {
 
-enum class config_format { ini, json, xml };
+enum class configuration_format { ini, json, xml };
 
 // Flat key/value view of an ini, json or xml document.
 // Nested objects become dot keys: server.name. The xml document element is
 // kept when it is the only element, and dropped when it only wraps children.
-class config {
+class configuration {
 public:
-    static config parse(std::string_view text, config_format format) {
-        config parsed;
+    static configuration parse(std::string_view text, configuration_format format) {
+        configuration parsed;
         switch (format) {
-        case config_format::ini:
+        case configuration_format::ini:
             parse_ini(text, parsed.values_);
             break;
-        case config_format::json:
+        case configuration_format::json:
             parse_json(text, parsed.values_);
             break;
-        case config_format::xml:
+        case configuration_format::xml:
             parse_xml(text, parsed.values_);
             break;
         }
         return parsed;
     }
 
-    static config load(const std::filesystem::path& path, config_format format) {
+    static configuration load(const std::filesystem::path& path, configuration_format format) {
         std::ifstream input(path);
         if (!input) {
             throw std::system_error(errno, std::generic_category(), path.string());
@@ -355,6 +355,7 @@ private:
     std::map<std::string, std::string> values_;
 };
 
-}  // namespace boost::application
+}  // namespace application
+}  // namespace boost
 
 #endif
