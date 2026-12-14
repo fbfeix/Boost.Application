@@ -6,11 +6,15 @@
 // Distributed under the Boost Software License, Version 1.0.
 // See http://www.boost.org/LICENSE_1_0.txt
 
+// Built-in SHA-256. sha256_select.hpp includes this only when no included
+// crypto library is selected and no explicit backend macro names another one.
+
 #ifndef BOOST_APPLICATION_SHA256_HPP
 #define BOOST_APPLICATION_SHA256_HPP
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace boost { namespace application { namespace detail {

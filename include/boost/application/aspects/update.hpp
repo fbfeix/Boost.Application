@@ -14,6 +14,12 @@
 // temporary file next to the destination, and renames it into place.
 // A failing check leaves the destination unchanged.
 //
+// detail/sha256_select.hpp picks the digest. An explicit
+// BOOST_APPLICATION_SHA256_* macro wins. Otherwise OpenSSL, libsodium
+// or Nettle is used when that header is already included in this
+// translation unit. The built-in SHA-256 is the fallback. Every
+// translation unit that includes this header has to make the same choice.
+//
 // update_service reads the executable path and the args aspect from the
 // context. restart() replaces the running process with that executable.
 

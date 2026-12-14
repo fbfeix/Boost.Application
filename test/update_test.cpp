@@ -1,6 +1,16 @@
 #include "check.hpp"
 
 #include <boost/application/aspects/update.hpp>
+
+#ifndef BOOST_APPLICATION_SHA256_BACKEND_BUILTIN
+#error update without a crypto header must keep the built-in SHA-256
+#endif
+#if defined(OPENSSL_VERSION_NUMBER) || defined(NETTLE_SHA2_H_INCLUDED) \
+    || defined(SODIUM_VERSION_STRING) || defined(sodium_H) \
+    || defined(crypto_hash_sha256_H)
+#error update translation unit pulled in a crypto library
+#endif
+
 #include <boost/application/detail/sha256.hpp>
 
 #if defined(BOOST_PROPERTY_TREE_INI_PARSER_HPP_INCLUDED) \

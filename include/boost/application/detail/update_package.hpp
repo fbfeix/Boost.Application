@@ -20,8 +20,9 @@
 #ifndef BOOST_APPLICATION_UPDATE_PACKAGE_HPP
 #define BOOST_APPLICATION_UPDATE_PACKAGE_HPP
 
-#include <boost/application/detail/sha256.hpp>
+#include <boost/application/detail/sha256_select.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>

@@ -24,7 +24,7 @@ Two further libraries are used only by the translation unit that includes the ma
 * Boost.Describe for filling a class from those three headers. It is header-only. The class is marked with `BOOST_DESCRIBE_STRUCT`.
 * Boost.JSON for `boost_json_config.hpp`. That translation unit must link `boost_json`.
 * Boost.Program_options for `program_options.hpp`. That translation unit must link `boost_program_options`.
-* `update.hpp` is header-only. It hashes with its own SHA-256 and does not add a library.
+* `update.hpp` is header-only. The package stores SHA-256. An explicit `BOOST_APPLICATION_SHA256_BUILTIN`, `BOOST_APPLICATION_SHA256_OPENSSL`, `BOOST_APPLICATION_SHA256_SODIUM` or `BOOST_APPLICATION_SHA256_NETTLE` selects the implementation. Otherwise OpenSSL, libsodium or Nettle is used when that header is already included in the translation unit, and the built-in SHA-256 is used when none of them is. A library is linked only when its header was already included, or when the explicit macro names it.
 
 [endsect]
 
