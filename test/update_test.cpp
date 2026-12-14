@@ -23,9 +23,12 @@
 
 #include <boost/filesystem.hpp>
 
+#include <array>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <sys/wait.h>
@@ -34,7 +37,7 @@
 namespace {
 
 std::string digest_hex(std::string_view text) {
-    const auto digest = boost::application::detail::sha256(text);
+    const auto digest = boost::application::application_sha256(text);
     static constexpr char kHex[] = "0123456789abcdef";
     std::string out(digest.size() * 2, '0');
     for (std::size_t i = 0; i < digest.size(); ++i) {
@@ -65,10 +68,27 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    static_assert(std::is_same_v<std::remove_const_t<decltype(boost::application::application_sha256)>,
+                                 boost::application::builtin_sha256_t>);
+
     CHECK(digest_hex("abc") ==
           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     CHECK(digest_hex("") ==
           "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+
+    struct fixed_sha256 {
+        std::array<std::uint8_t, 32> operator()(std::string_view) const {
+            std::array<std::uint8_t, 32> out{};
+            out[0] = 0x5a;
+            return out;
+        }
+    };
+    const auto stamped = boost::application::pack(
+        boost::application::full_update{}, std::string_view("abc"), fixed_sha256{});
+    CHECK(static_cast<unsigned char>(stamped[6]) == 0x5a);
+    const auto ordinary = boost::application::pack(
+        boost::application::full_update{}, std::string_view("abc"));
+    CHECK(static_cast<unsigned char>(ordinary[6]) == 0xba);
 
     const auto directory = boost::filesystem::temp_directory_path() /
                            ("application-update-" + std::to_string(getpid()));

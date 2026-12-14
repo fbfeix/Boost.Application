@@ -1,5 +1,7 @@
 #include "check.hpp"
 
+#include <type_traits>
+
 #include <openssl/evp.h>
 
 #include <boost/application/aspects/update.hpp>
@@ -7,6 +9,8 @@
 #ifndef BOOST_APPLICATION_SHA256_BACKEND_OPENSSL
 #error an included OpenSSL must supply the update hash
 #endif
+static_assert(std::is_same_v<std::remove_const_t<decltype(boost::application::application_sha256)>,
+                             boost::application::openssl_sha256_t>);
 #ifdef BOOST_APPLICATION_SHA256_HPP
 #error the built-in SHA-256 was compiled next to OpenSSL
 #endif
@@ -32,7 +36,7 @@
 namespace {
 
 std::string hex_of(std::string_view text) {
-    return digest_hex(boost::application::detail::sha256(text));
+    return digest_hex(boost::application::application_sha256(text));
 }
 
 }  // namespace
@@ -45,7 +49,7 @@ int main() {
     if (SHA256(reinterpret_cast<const unsigned char*>(image.data()), image.size(), direct.data()) == nullptr) {
         return 2;
     }
-    const auto via = boost::application::detail::sha256(image);
+    const auto via = boost::application::application_sha256(image);
     for (std::size_t i = 0; i < via.size(); ++i) {
         CHECK(via[i] == direct[i]);
     }

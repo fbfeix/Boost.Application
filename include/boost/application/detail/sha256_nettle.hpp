@@ -17,21 +17,23 @@
 #include <cstdint>
 #include <string_view>
 
-namespace boost { namespace application { namespace detail {
+namespace boost { namespace application {
 
-   inline std::array<std::uint8_t, 32> sha256(std::string_view data) {
-      std::array<std::uint8_t, 32> out{};
-      static const std::uint8_t empty = 0;
-      const auto* bytes = data.data() == nullptr
-         ? &empty
-         : reinterpret_cast<const std::uint8_t*>(data.data());
-      sha256_ctx context;
-      sha256_init(&context);
-      sha256_update(&context, data.size(), bytes);
-      sha256_digest(&context, out.size(), out.data());
-      return out;
-   }
+   struct nettle_sha256_t {
+      std::array<std::uint8_t, 32> operator()(std::string_view data) const {
+         std::array<std::uint8_t, 32> out{};
+         static const std::uint8_t empty = 0;
+         const auto* bytes = data.data() == nullptr
+            ? &empty
+            : reinterpret_cast<const std::uint8_t*>(data.data());
+         sha256_ctx context;
+         sha256_init(&context);
+         sha256_update(&context, data.size(), bytes);
+         sha256_digest(&context, out.size(), out.data());
+         return out;
+      }
+   };
 
-}}} // boost::application::detail
+}} // boost::application
 
 #endif

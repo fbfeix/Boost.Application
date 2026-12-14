@@ -18,20 +18,22 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace boost { namespace application { namespace detail {
+namespace boost { namespace application {
 
-   inline std::array<std::uint8_t, 32> sha256(std::string_view data) {
-      std::array<std::uint8_t, 32> out{};
-      static const unsigned char empty = 0;
-      const auto* bytes = data.data() == nullptr
-         ? &empty
-         : reinterpret_cast<const unsigned char*>(data.data());
-      if (SHA256(bytes, data.size(), out.data()) == nullptr) {
-         throw std::runtime_error("OpenSSL SHA-256 failed");
+   struct openssl_sha256_t {
+      std::array<std::uint8_t, 32> operator()(std::string_view data) const {
+         std::array<std::uint8_t, 32> out{};
+         static const unsigned char empty = 0;
+         const auto* bytes = data.data() == nullptr
+            ? &empty
+            : reinterpret_cast<const unsigned char*>(data.data());
+         if (SHA256(bytes, data.size(), out.data()) == nullptr) {
+            throw std::runtime_error("OpenSSL SHA-256 failed");
+         }
+         return out;
       }
-      return out;
-   }
+   };
 
-}}} // boost::application::detail
+}} // boost::application
 
 #endif

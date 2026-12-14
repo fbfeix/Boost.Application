@@ -19,20 +19,22 @@
 #include <stdexcept>
 #include <string_view>
 
-namespace boost { namespace application { namespace detail {
+namespace boost { namespace application {
 
-   inline std::array<std::uint8_t, 32> sha256(std::string_view data) {
-      std::array<std::uint8_t, 32> out{};
-      static const unsigned char empty = 0;
-      const auto* bytes = data.data() == nullptr
-         ? &empty
-         : reinterpret_cast<const unsigned char*>(data.data());
-      if (crypto_hash_sha256(out.data(), bytes, data.size()) != 0) {
-         throw std::runtime_error("libsodium SHA-256 failed");
+   struct sodium_sha256_t {
+      std::array<std::uint8_t, 32> operator()(std::string_view data) const {
+         std::array<std::uint8_t, 32> out{};
+         static const unsigned char empty = 0;
+         const auto* bytes = data.data() == nullptr
+            ? &empty
+            : reinterpret_cast<const unsigned char*>(data.data());
+         if (crypto_hash_sha256(out.data(), bytes, data.size()) != 0) {
+            throw std::runtime_error("libsodium SHA-256 failed");
+         }
+         return out;
       }
-      return out;
-   }
+   };
 
-}}} // boost::application::detail
+}} // boost::application
 
 #endif

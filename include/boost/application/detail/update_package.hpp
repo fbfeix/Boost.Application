@@ -28,6 +28,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -66,8 +67,12 @@ namespace boost { namespace application { namespace detail {
       return value;
    }
 
-   inline std::string package_with_payload(unsigned char kind, std::string_view payload, std::string_view image) {
-      const auto digest = sha256(image);
+   template <class Hash>
+   std::string package_with_payload(unsigned char kind, std::string_view payload, std::string_view image,
+      const Hash& hash)
+   {
+      static_assert(std::is_invocable_r_v<std::array<std::uint8_t, 32>, const Hash&, std::string_view>);
+      const std::array<std::uint8_t, 32> digest = hash(image);
       std::string out;
       out.reserve(update_header_size + payload.size());
       out.append("BAUP");
@@ -177,9 +182,11 @@ namespace boost { namespace application { namespace detail {
       return output;
    }
 
-   inline std::string image_from_package(std::string_view package, unsigned char expected_kind,
-      std::string_view current, update_limits limits)
+   template <class Hash>
+   std::string image_from_package(std::string_view package, unsigned char expected_kind,
+      std::string_view current, update_limits limits, const Hash& hash)
    {
+      static_assert(std::is_invocable_r_v<std::array<std::uint8_t, 32>, const Hash&, std::string_view>);
       if (package.size() < update_header_size || package.compare(0, 4, "BAUP") != 0) {
          throw std::invalid_argument("not an update package");
       }
@@ -206,7 +213,7 @@ namespace boost { namespace application { namespace detail {
          throw std::invalid_argument("unknown update kind");
       }
 
-      if (sha256(image) != expected) {
+      if (hash(image) != expected) {
          throw std::runtime_error("update hash does not match");
       }
       return image;
@@ -216,12 +223,22 @@ namespace boost { namespace application { namespace detail {
 
 namespace boost { namespace application {
 
+   template <class Hash>
+   std::string pack(full_update, std::string_view image, const Hash& hash) {
+      return detail::package_with_payload(update_kind_full, image, image, hash);
+   }
+
    inline std::string pack(full_update, std::string_view image) {
-      return detail::package_with_payload(update_kind_full, image, image);
+      return pack(full_update{}, image, application_sha256);
+   }
+
+   template <class Hash>
+   std::string pack(delta_update, std::string_view current, std::string_view next, const Hash& hash) {
+      return detail::package_with_payload(update_kind_delta, detail::delta_payload(current, next), next, hash);
    }
 
    inline std::string pack(delta_update, std::string_view current, std::string_view next) {
-      return detail::package_with_payload(update_kind_delta, detail::delta_payload(current, next), next);
+      return pack(delta_update{}, current, next, application_sha256);
    }
 
 }} // boost::application

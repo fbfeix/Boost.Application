@@ -7,7 +7,11 @@
 // See http://www.boost.org/LICENSE_1_0.txt
 
 // The update package always stores SHA-256. Which implementation produces
-// those 32 bytes is chosen here, once, when this header is included.
+// those 32 bytes is a compile-time choice of this translation unit.
+// application_sha256 is that choice: an empty constexpr function object.
+// pack and install are templates on the object passed in. Omitting it uses
+// application_sha256. Another empty type, such as openssl_sha256_t{},
+// instantiates only that backend.
 //
 // An explicit macro wins. At most one of these may be defined:
 //   BOOST_APPLICATION_SHA256_BUILTIN
@@ -18,17 +22,16 @@
 // included it yet.
 //
 // With no explicit macro, a crypto library already included in this
-// translation unit is used. The link line is invisible from a header, so
-// "already included" means the library's header guard or version macro is
-// already defined. Presence of a header on disk is not enough: that would
-// add a link dependency the application did not ask for.
+// translation unit is used. A header-only library cannot see the link line,
+// so "already included" means the library's header guard or version macro is
+// already defined. A header that only exists on disk is ignored.
 //
 // Order: OpenSSL (OPENSSL_VERSION_NUMBER), libsodium (SODIUM_VERSION_STRING,
 // sodium_H or crypto_hash_sha256_H), Nettle (NETTLE_SHA2_H_INCLUDED).
-// If none of those is included, detail/sha256.hpp is the implementation.
+// If none of those is included, builtin_sha256_t is the choice.
 //
-// Every translation unit that includes the update header has to make the
-// same choice. The selected function is inline.
+// Every translation unit that includes the update header has to select the
+// same type for application_sha256. The variable is inline.
 
 #ifndef BOOST_APPLICATION_SHA256_SELECT_HPP
 #define BOOST_APPLICATION_SHA256_SELECT_HPP
@@ -65,5 +68,21 @@
 #include <boost/application/detail/sha256.hpp>
 #define BOOST_APPLICATION_SHA256_BACKEND_BUILTIN 1
 #endif
+
+namespace boost { namespace application {
+
+#if defined(BOOST_APPLICATION_SHA256_BACKEND_BUILTIN)
+   using sha256_backend = builtin_sha256_t;
+#elif defined(BOOST_APPLICATION_SHA256_BACKEND_OPENSSL)
+   using sha256_backend = openssl_sha256_t;
+#elif defined(BOOST_APPLICATION_SHA256_BACKEND_SODIUM)
+   using sha256_backend = sodium_sha256_t;
+#elif defined(BOOST_APPLICATION_SHA256_BACKEND_NETTLE)
+   using sha256_backend = nettle_sha256_t;
+#endif
+
+   inline constexpr sha256_backend application_sha256{};
+
+}} // boost::application
 
 #endif

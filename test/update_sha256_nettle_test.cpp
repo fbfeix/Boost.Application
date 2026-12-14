@@ -1,5 +1,7 @@
 #include "check.hpp"
 
+#include <type_traits>
+
 #include <nettle/sha2.h>
 
 #include <boost/application/detail/update_package.hpp>
@@ -7,6 +9,8 @@
 #ifndef BOOST_APPLICATION_SHA256_BACKEND_NETTLE
 #error an included Nettle must supply the update hash
 #endif
+static_assert(std::is_same_v<std::remove_const_t<decltype(boost::application::application_sha256)>,
+                             boost::application::nettle_sha256_t>);
 #ifdef BOOST_APPLICATION_SHA256_HPP
 #error the built-in SHA-256 was compiled next to Nettle
 #endif
@@ -23,7 +27,7 @@
 namespace {
 
 std::string hex_of(std::string_view text) {
-    return digest_hex(boost::application::detail::sha256(text));
+    return digest_hex(boost::application::application_sha256(text));
 }
 
 }  // namespace
@@ -38,7 +42,7 @@ int main() {
     sha256_update(&context, image.size(), reinterpret_cast<const uint8_t*>(image.data()));
     sha256_digest(&context, direct.size(), direct.data());
 
-    const auto via = boost::application::detail::sha256(image);
+    const auto via = boost::application::application_sha256(image);
     for (std::size_t i = 0; i < via.size(); ++i) {
         CHECK(via[i] == direct[i]);
     }
