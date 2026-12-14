@@ -32,7 +32,7 @@ Thanks a lot
 ### Documentation
 
 * [Configuration sources](doc/sources.md) — server mode is the POSIX daemon. INI, XML, PropertyTree JSON and Boost.JSON fill either a string map or a `BOOST_DESCRIBE_STRUCT` class. An unused parser is not compiled.
-* [Application updates](doc/update.md) — full image or delta, checked with SHA-256, then renamed over the destination. `update_service` restarts the running executable.
+* [Application updates](doc/update.md) — full image or delta, checked with SHA-256, then renamed over the destination. OpenSSL, libsodium or Nettle is used when that header is already included. `update_service` restarts the running executable.
 
 ### Introduction
 

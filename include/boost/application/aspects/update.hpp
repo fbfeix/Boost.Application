@@ -14,6 +14,13 @@
 // temporary file next to the destination, and renames it into place.
 // A failing check leaves the destination unchanged.
 //
+// application_sha256 is the compile-time digest. It is a constexpr function
+// object. pack and install take that object; the default overloads pass
+// application_sha256. An explicit BOOST_APPLICATION_SHA256_* macro wins.
+// Otherwise OpenSSL, libsodium or Nettle is used when that header is already
+// included in this translation unit. builtin_sha256_t is the fallback.
+// Every translation unit that includes this header has to select the same type.
+//
 // update_service reads the executable path and the args aspect from the
 // context. restart() replaces the running process with that executable.
 
@@ -165,26 +172,41 @@ namespace boost { namespace application { namespace detail {
 
 namespace boost { namespace application {
 
+   template <class Hash>
+   void install(full_update, std::istream& package, const filesystem::path& destination,
+      const Hash& hash, update_limits limits = {})
+   {
+      const std::string bytes = detail::read_stream(package);
+      const std::string image = detail::image_from_package(bytes, update_kind_full, {}, limits, hash);
+      detail::replace_file(destination, image);
+   }
+
    inline void install(full_update, std::istream& package, const filesystem::path& destination,
       update_limits limits = {})
    {
+      install(full_update{}, package, destination, application_sha256, limits);
+   }
+
+   template <class Hash>
+   void install(delta_update, std::istream& package, const filesystem::path& current,
+      const filesystem::path& destination, const Hash& hash, update_limits limits = {})
+   {
       const std::string bytes = detail::read_stream(package);
-      const std::string image = detail::image_from_package(bytes, update_kind_full, {}, limits);
+      const std::string source = detail::read_limited(current, limits.max_bytes);
+      const std::string image = detail::image_from_package(bytes, update_kind_delta, source, limits, hash);
       detail::replace_file(destination, image);
    }
 
    inline void install(delta_update, std::istream& package, const filesystem::path& current,
       const filesystem::path& destination, update_limits limits = {})
    {
-      const std::string bytes = detail::read_stream(package);
-      const std::string source = detail::read_limited(current, limits.max_bytes);
-      const std::string image = detail::image_from_package(bytes, update_kind_delta, source, limits);
-      detail::replace_file(destination, image);
+      install(delta_update{}, package, current, destination, application_sha256, limits);
    }
 
    // Kind is taken from the package. current is read only for a delta.
-   inline void install(std::istream& package, const filesystem::path& destination,
-      const filesystem::path& current, update_limits limits = {})
+   template <class Hash>
+   void install(std::istream& package, const filesystem::path& destination,
+      const filesystem::path& current, const Hash& hash, update_limits limits = {})
    {
       const std::string bytes = detail::read_stream(package);
       if (bytes.size() < update_header_size) {
@@ -194,8 +216,14 @@ namespace boost { namespace application {
       if (static_cast<unsigned char>(bytes[5]) == update_kind_delta) {
          source = detail::read_limited(current, limits.max_bytes);
       }
-      const std::string image = detail::image_from_package(bytes, 0, source, limits);
+      const std::string image = detail::image_from_package(bytes, 0, source, limits, hash);
       detail::replace_file(destination, image);
+   }
+
+   inline void install(std::istream& package, const filesystem::path& destination,
+      const filesystem::path& current, update_limits limits = {})
+   {
+      install(package, destination, current, application_sha256, limits);
    }
 
    inline void restart_process(const filesystem::path& executable, const std::vector<std::string>& arguments) {

@@ -6,11 +6,15 @@
 // Distributed under the Boost Software License, Version 1.0.
 // See http://www.boost.org/LICENSE_1_0.txt
 
+// Built-in SHA-256. sha256_select.hpp includes this only when no included
+// crypto library is selected and no explicit backend macro names another one.
+
 #ifndef BOOST_APPLICATION_SHA256_HPP
 #define BOOST_APPLICATION_SHA256_HPP
 
 #include <array>
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace boost { namespace application { namespace detail {
@@ -19,7 +23,7 @@ namespace boost { namespace application { namespace detail {
       return (value >> bits) | (value << (32u - bits));
    }
 
-   inline std::array<std::uint8_t, 32> sha256(std::string_view data) {
+   inline std::array<std::uint8_t, 32> builtin_sha256_digest(std::string_view data) {
       static constexpr std::uint32_t k[64] = {
          0x428a2f98u, 0x71374491u, 0xb5c0fbcfu, 0xe9b5dba5u, 0x3956c25bu, 0x59f111f1u,
          0x923f82a4u, 0xab1c5ed5u, 0xd807aa98u, 0x12835b01u, 0x243185beu, 0x550c7dc3u,
@@ -105,5 +109,17 @@ namespace boost { namespace application { namespace detail {
    }
 
 }}} // boost::application::detail
+
+namespace boost { namespace application {
+
+   // Empty function object. Passing it, or using application_sha256 when this
+   // backend is selected, compiles this translation unit against the built-in digest.
+   struct builtin_sha256_t {
+      std::array<std::uint8_t, 32> operator()(std::string_view data) const {
+         return detail::builtin_sha256_digest(data);
+      }
+   };
+
+}} // boost::application
 
 #endif

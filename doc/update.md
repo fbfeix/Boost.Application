@@ -6,6 +6,18 @@ The caller supplies the bytes. A file, a download or a neighbouring process can 
 
 The same text is in the Quickbook manual as `doc/update.qbk`.
 
+## Hash
+
+The 32 bytes are SHA-256. The implementation is the type of `application_sha256`, chosen when this header is compiled into the translation unit. The library is header-only, so CMake does not make that choice.
+
+`pack` and `install` are templates on a function object. The overloads that omit it pass `application_sha256`. Passing `openssl_sha256_t{}`, `sodium_sha256_t{}`, `nettle_sha256_t{}` or `builtin_sha256_t{}` instantiates that backend instead. The object returns `std::array<std::uint8_t, 32>`.
+
+Define one of `BOOST_APPLICATION_SHA256_BUILTIN`, `BOOST_APPLICATION_SHA256_OPENSSL`, `BOOST_APPLICATION_SHA256_SODIUM` or `BOOST_APPLICATION_SHA256_NETTLE` to select the type of `application_sha256`. Two of those macros together are a compile error. The named header is included even if the application has not included it yet.
+
+With no such macro, a crypto library already included in this translation unit is used, in this order: OpenSSL (`OPENSSL_VERSION_NUMBER`), libsodium (`SODIUM_VERSION_STRING`, `sodium_H` or `crypto_hash_sha256_H`), Nettle (`NETTLE_SHA2_H_INCLUDED`). A header that merely exists on disk is ignored, so the update does not add a link dependency by itself. When none of those headers is included, `application_sha256` has type `builtin_sha256_t`.
+
+Every translation unit that includes `update.hpp` has to give `application_sha256` the same type.
+
 ## Full and delta
 
 `full_update` carries the whole new file. `delta_update` carries copy and insert operations against the current file. Both end with the SHA-256 of the file that `install` writes. `pack` builds either package.
