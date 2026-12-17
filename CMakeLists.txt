@@ -31,6 +31,9 @@ application_test(xml_config_test xml_config)
 application_test(described_config_test described_config)
 application_test(instance_lock_test instance_lock)
 application_test(update_test update)
+application_test(server_example_contract_test server_example_contract)
+target_compile_definitions(server_example_contract PRIVATE
+    "SERVER_EXAMPLE_SOURCE=\"${CMAKE_SOURCE_DIR}/example/simple_server_application.cpp\"")
 application_test(wasm_guard_test wasm_guard)
 
 find_path(APPLICATION_OPENSSL_INCLUDE openssl/sha.h)
@@ -83,4 +86,14 @@ find_library(BOOST_PROGRAM_OPTIONS boost_program_options)
 if(BOOST_PROGRAM_OPTIONS)
     application_test(program_options_aspect_test program_options_aspect)
     target_link_libraries(program_options_aspect PRIVATE ${BOOST_PROGRAM_OPTIONS})
+
+    add_executable(simple_server_application example/simple_server_application.cpp)
+    target_include_directories(simple_server_application PRIVATE ${CMAKE_SOURCE_DIR}/include)
+    target_link_libraries(simple_server_application PRIVATE
+        Threads::Threads
+        Boost::filesystem
+        Boost::system
+        Boost::thread
+        ${BOOST_PROGRAM_OPTIONS})
+    target_compile_options(simple_server_application PRIVATE -Wall -Wextra -Werror -Wpedantic)
 endif()

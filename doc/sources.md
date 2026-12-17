@@ -91,6 +91,8 @@ boost::application::load(
 
 `arguments` is the `args` aspect. `load` drops `argv[0]` and runs `command_line_parser` on the rest. The same call works for `launch<server>` and `launch<common>`. A program that never names `program_options_config` does not need to link `boost_program_options`.
 
+`example/simple_server_application.cpp` does this before `launch<server>`. `--help` prints the options and returns. `--log` is made absolute and stored on the `configuration` aspect, because the daemon then changes directory to `/`. The same file writes `application_sha256("simple_server_application")` into that log. No crypto header is included there, so the digest is the built-in one.
+
 The usual split is to read the file path from the command line, then load that file:
 
 ```cpp

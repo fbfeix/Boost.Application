@@ -49,8 +49,19 @@
 
 #include <iostream>
 #include <fstream>
-#include <boost/program_options.hpp>
+#include <array>
+#include <cstdint>
+#include <string_view>
+
+// <boost/application.hpp> pulls in neither Program_options nor the update
+// header. This file names both. load(program_options_config) is the only
+// reason Program_options is compiled. application_sha256 is the digest
+// chosen while this file is compiled: a crypto header included above it
+// would select that library, and this file includes none.
 #include <boost/application.hpp>
+#include <boost/application/aspects/program_options.hpp>
+#include <boost/application/aspects/update.hpp>
+#include <boost/filesystem/operations.hpp>
 
 // provide setup example for windows service
 #if defined(BOOST_WINDOWS_API)
@@ -118,8 +129,26 @@ public:
       std::string logfile
          = context_.find<application::path>()->executable_path().string() + "/log.txt";
 
+      const application::csbl::shared_ptr<application::configuration> config =
+         context_.find<application::configuration>();
+      if (config) {
+         const std::optional<std::string> custom = config->find("log");
+         if (custom) {
+            logfile = *custom;
+         }
+      }
+
       my_log_file_.open(logfile.c_str());
       my_log_file_ << "Start Log..." << std::endl;
+
+      const auto digest = application::application_sha256(
+         std::string_view("simple_server_application"));
+      static constexpr char hex[] = "0123456789abcdef";
+      my_log_file_ << "build ";
+      for (const std::uint8_t byte : digest) {
+         my_log_file_ << hex[byte >> 4] << hex[byte & 0x0f];
+      }
+      my_log_file_ << std::endl;
 
       // launch a work thread
       application::csbl::thread thread(&myapp::worker, this);
@@ -173,36 +202,52 @@ bool setup(application::context& context)
    application::csbl::shared_ptr<application::args> myargs
       = context.find<application::args>(guard);
 
-   application::csbl::shared_ptr<application::path> mypath
-      = context.find<application::path>(guard);
+   po::options_description install("server options");
+   install.add_options()
+      ("help", "produce a help message")
+      ("log", po::value<std::string>(), "log file");
 
 // provide setup for windows service
 #if defined(BOOST_WINDOWS_API)
 #if !defined(__MINGW32__)
+   application::csbl::shared_ptr<application::path> mypath
+      = context.find<application::path>(guard);
 
-   // get our executable path name
-   boost::filesystem::path executable_path_name = mypath->executable_path_name();
-
-   // define our simple installation schema options
-   po::options_description install("service options");
    install.add_options()
-      ("help", "produce a help message")
       (",i", "install service")
       (",u", "unistall service")
       ("name", po::value<std::string>()->default_value(mypath->executable_name().stem().string()), "service name")
       ("display", po::value<std::string>()->default_value(""), "service display name (optional, installation only)")
       ("description", po::value<std::string>()->default_value(""), "service description (optional, installation only)")
       ;
+#endif
+#endif
 
-      po::variables_map vm;
-      po::store(po::parse_command_line(myargs->argc(), myargs->argv(), install), vm);
-      boost::system::error_code ec;
+   po::variables_map vm;
+   application::load(application::program_options_config{}, *myargs, install, vm);
 
-      if (vm.count("help"))
-      {
-         std::cout << install << std::endl;
-         return true;
+   if (vm.count("help"))
+   {
+      std::cout << install << std::endl;
+      return true;
+   }
+
+   if (vm.count("log"))
+   {
+      boost::filesystem::path log(vm["log"].as<std::string>());
+      if (log.is_relative()) {
+         log = boost::filesystem::absolute(log);
       }
+      application::csbl::shared_ptr<application::configuration> stored =
+         application::csbl::make_shared<application::configuration>();
+      stored->set("log", log.string());
+      context.insert<application::configuration>(stored, guard);
+   }
+
+#if defined(BOOST_WINDOWS_API)
+#if !defined(__MINGW32__)
+   boost::filesystem::path executable_path_name = mypath->executable_path_name();
+   boost::system::error_code ec;
 
       if (vm.count("-i"))
       {
