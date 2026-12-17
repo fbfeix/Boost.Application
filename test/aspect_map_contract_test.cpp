@@ -16,6 +16,8 @@ int main() {
     auto second = std::make_shared<marker>(marker{2});
     CHECK(aspects.insert<marker>(first) == nullptr);
     CHECK(!aspects.empty());
+    CHECK(aspects.insert<marker>(second) == first);
+    CHECK(aspects.find<marker>()->value == 1);
 
     const auto previous = aspects.exchange<marker>(second);
     CHECK(previous != nullptr);
@@ -23,6 +25,7 @@ int main() {
     CHECK(aspects.find<marker>()->value == 2);
 
     aspects.erase<marker>();
+    CHECK(aspects.erase<marker>() == nullptr);
     CHECK(aspects.empty());
     return failures == 0 ? 0 : 1;
 }

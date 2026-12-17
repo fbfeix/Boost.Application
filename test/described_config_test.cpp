@@ -9,6 +9,8 @@
 #error property_tree config filled a class without staying out of Boost.JSON
 #endif
 
+#include <boost/property_tree/ptree.hpp>
+
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -89,6 +91,78 @@ int main() {
         }
         CHECK(threw);
         CHECK(cfg.port == 1);
+        CHECK(cfg.name == "unset");
+    }
+
+    for (const char* token : {"0", "false", "False", "no"}) {
+        server_section cfg;
+        cfg.open = true;
+        std::istringstream input(std::string("open=") + token + "\n");
+        boost::application::load(boost::application::ini_config{}, input, cfg);
+        CHECK(cfg.open == false);
+    }
+
+    {
+        server_section cfg;
+        cfg.open = true;
+        std::istringstream input("open=maybe\n");
+        bool threw = false;
+        try {
+            boost::application::load(boost::application::ini_config{}, input, cfg);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        CHECK(threw);
+        CHECK(cfg.open == true);
+        CHECK(cfg.port == 1);
+    }
+
+    {
+        server_section cfg;
+        cfg.state = gate::on;
+        std::istringstream input("state=sideways\n");
+        bool threw = false;
+        try {
+            boost::application::load(boost::application::ini_config{}, input, cfg);
+        } catch (const std::invalid_argument&) {
+            threw = true;
+        }
+        CHECK(threw);
+        CHECK(cfg.state == gate::on);
+        CHECK(cfg.name == "unset");
+    }
+
+    {
+        app_config cfg;
+        std::istringstream input("retries=9\n");
+        boost::application::load(boost::application::ini_config{}, input, cfg);
+        CHECK(cfg.retries == 9);
+        CHECK(cfg.server.port == 1);
+        CHECK(cfg.server.name == "unset");
+        CHECK(cfg.server.open == false);
+        CHECK(cfg.server.state == gate::off);
+    }
+
+    {
+        boost::property_tree::ptree outer;
+        outer.put("<xmlattr>.id", "1");
+        boost::property_tree::ptree inner;
+        inner.put("port", "80");
+        outer.add_child("document", inner);
+        server_section cfg;
+        boost::application::detail::read_described(outer, cfg);
+        CHECK(cfg.port == 80);
+        CHECK(cfg.name == "unset");
+    }
+
+    {
+        boost::property_tree::ptree both;
+        both.put("left", "1");
+        both.put("right", "2");
+        server_section cfg;
+        cfg.port = 7;
+        boost::application::detail::read_described(both, cfg);
+        CHECK(cfg.port == 7);
         CHECK(cfg.name == "unset");
     }
 
