@@ -1,0 +1,45 @@
+name: coverage
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake python3 \
+            libboost-filesystem-dev libboost-system-dev libboost-thread-dev \
+            libboost-program-options-dev libboost-json-dev \
+            libssl-dev nettle-dev
+
+      - name: Check the coverage gate
+        run: python3 tools/line_coverage_test.py
+
+      - name: Configure
+        run: >
+          cmake -S . -B build
+          -DCMAKE_BUILD_TYPE=Debug
+          -DCMAKE_CXX_FLAGS="--coverage -O0 -g"
+          -DCMAKE_EXE_LINKER_FLAGS="--coverage"
+
+      - name: Build
+        run: cmake --build build -j 2
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 2
+
+      - name: Require 90% line coverage of the compiled headers
+        run: python3 tools/line_coverage.py build --min 90

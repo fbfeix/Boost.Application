@@ -14,6 +14,8 @@ On POSIX, server mode is a daemon again. `setup(const configuration&)` runs befo
 
 `update.hpp` installs a full image or a delta. The package carries the SHA-256 of the result. `update_service` replaces the running executable and can re-execute it. `application_sha256` is the compile-time function object. `pack` and `install` are templates on it. OpenSSL, libsodium or Nettle is selected when that header is already included. `BOOST_APPLICATION_SHA256_BUILTIN` and the other `BOOST_APPLICATION_SHA256_*` macros override that choice. `builtin_sha256_t` remains the fallback.
 
+GitHub Actions runs the CMake tests with gcov. The job fails when line coverage of the compiled `include/boost/application` headers drops below 90%.
+
 [h5 0.4.10]
 
 Starting with version 0.4.10 the plug-in module has been moved to a new library, called Boost.Plugin.
