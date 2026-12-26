@@ -143,16 +143,21 @@ namespace boost { namespace application { namespace detail {
       if (!input && !input.eof()) {
          throw std::runtime_error("cannot read update");
       }
-      constexpr std::size_t overhead = update_header_size + update_insert_header_size;
-      constexpr std::size_t most = static_cast<std::size_t>(-1);
-      const std::size_t limit =
-         limits.max_bytes > most - overhead ? most : limits.max_bytes + overhead;
-
       std::string bytes;
       std::vector<char> block(64u * 1024u);
+      const auto fill = [&](std::size_t size) {
+         return static_cast<std::size_t>(input.rdbuf()->sgetn(
+            block.data(), static_cast<std::streamsize>(size)));
+      };
+
+      bytes.assign(block.data(), fill(update_header_size));
+      if (bytes.size() < update_header_size) {
+         return bytes;
+      }
+      const std::size_t limit =
+         package_limit(static_cast<unsigned char>(bytes[5]), limits);
       for (;;) {
-         const std::size_t count = static_cast<std::size_t>(input.rdbuf()->sgetn(
-            block.data(), static_cast<std::streamsize>(block.size())));
+         const std::size_t count = fill(block.size());
          if (count == 0) {
             return bytes;
          }
