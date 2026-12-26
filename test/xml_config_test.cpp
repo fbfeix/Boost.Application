@@ -24,5 +24,12 @@ int main() {
         boost::application::load(boost::application::xml_config{}, attributes);
     CHECK(!only_attributes.find("root.port"));
     CHECK(!only_attributes.find("root.<xmlattr>.port"));
+
+    std::istringstream comments("<!-- a --><root><!-- b --><port>80</port></root>");
+    const auto commented =
+        boost::application::load(boost::application::xml_config{}, comments);
+    CHECK(commented.get("root.port") == "80");
+    CHECK(!commented.find("<xmlcomment>"));
+    CHECK(!commented.find("root.<xmlcomment>"));
     return failures == 0 ? 0 : 1;
 }

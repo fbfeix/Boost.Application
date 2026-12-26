@@ -81,42 +81,11 @@ namespace boost { namespace application { namespace detail {
    }
 
    template <typename T>
-   const boost::property_tree::ptree& unwrap_document(
-      const boost::property_tree::ptree& tree)
-   {
-      using members = describe::describe_members<T, describe::mod_public | describe::mod_inherited>;
-      bool matched = false;
-      boost::mp11::mp_for_each<members>([&](auto descriptor) {
-         if (tree.get_child_optional(std::string(descriptor.name))) {
-            matched = true;
-         }
-      });
-      if (matched) {
-         return tree;
-      }
-
-      const boost::property_tree::ptree* only = nullptr;
-      int count = 0;
-      for (const auto& child : tree) {
-         if (child.first == "<xmlattr>") {
-            continue;
-         }
-         ++count;
-         only = &child.second;
-      }
-      if (count == 1 && only != nullptr) {
-         return *only;
-      }
-      return tree;
-   }
-
-   template <typename T>
    void read_described(const boost::property_tree::ptree& tree, T& out)
    {
-      const boost::property_tree::ptree& node = unwrap_document<T>(tree);
       using members = describe::describe_members<T, describe::mod_public | describe::mod_inherited>;
       boost::mp11::mp_for_each<members>([&](auto descriptor) {
-         const auto child = node.get_child_optional(std::string(descriptor.name));
+         const auto child = tree.get_child_optional(std::string(descriptor.name));
          if (!child) {
             return;
          }

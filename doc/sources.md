@@ -35,7 +35,9 @@ context.insert<boost::application::configuration>(cfg);
 
 Pass `json_config{}` or `xml_config{}` the same way. One translation unit compiles only the headers it includes.
 
-An INI section `[server]` and a key `port` become `server.port`. A JSON object `{"server":{"port":"80"}}` becomes the same key. JSON numbers and booleans are stored as text, so `82` is the string `"82"`. XML keeps the document element in the path: `<root><port>80</port></root>` is `root.port`. Attributes are skipped.
+An INI section `[server]` and a key `port` become `server.port`. A JSON object `{"server":{"port":"80"}}` becomes the same key. JSON numbers and booleans are stored as text, so `82` is the string `"82"`. XML keeps the document element in the path: `<root><port>80</port></root>` is `root.port`. Attributes and comments are skipped.
+
+A stream that failed to open is an error: `load` throws the `ini_parser_error`, `json_parser_error` or `xml_parser_error` of PropertyTree. An INI file that is present but empty is an empty `configuration`.
 
 ## A described class
 
@@ -58,7 +60,7 @@ app_config cfg;
 boost::application::load(boost::application::ini_config{}, input, cfg);
 ```
 
-`json_config` is still PropertyTree: the number is text and then converted into the member. One XML document element that is not itself a member is skipped, so `<root><port>80</port></root>` fills a class that has `port`. A failed conversion leaves `cfg` unchanged.
+`json_config` is still PropertyTree: the number is text and then converted into the member. The XML document element is skipped unless it is itself a member, so `<root><port>80</port></root>` fills a class that has `port`. Any other name that is not a member is ignored together with its content. A failed conversion leaves `cfg` unchanged.
 
 ## Boost.JSON
 

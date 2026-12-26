@@ -9,8 +9,8 @@
 #error property_tree config filled a class without staying out of Boost.JSON
 #endif
 
-#include <boost/property_tree/ptree.hpp>
 
+#include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -143,27 +143,93 @@ int main() {
         CHECK(cfg.server.state == gate::off);
     }
 
+    // Only the XML document element is skipped. A name that is not a member
+    // is ignored everywhere else, also when it is the only one.
     {
-        boost::property_tree::ptree outer;
-        outer.put("<xmlattr>.id", "1");
-        boost::property_tree::ptree inner;
-        inner.put("port", "80");
-        outer.add_child("document", inner);
+        app_config cfg;
+        std::istringstream input(R"({"server":{"tls":{"port":443}}})");
+        boost::application::load(boost::application::json_config{}, input, cfg);
+        CHECK(cfg.server.port == 1);
+    }
+
+    {
         server_section cfg;
-        boost::application::detail::read_described(outer, cfg);
+        std::istringstream input(R"({"admin":{"port":443}})");
+        boost::application::load(boost::application::json_config{}, input, cfg);
+        CHECK(cfg.port == 1);
+    }
+
+    {
+        server_section cfg;
+        std::istringstream input("[admin]\nport=99\n");
+        boost::application::load(boost::application::ini_config{}, input, cfg);
+        CHECK(cfg.port == 1);
+    }
+
+    {
+        app_config cfg;
+        std::istringstream input(
+            "<root><server><tls><port>443</port></tls></server></root>");
+        boost::application::load(boost::application::xml_config{}, input, cfg);
+        CHECK(cfg.server.port == 1);
+    }
+
+    {
+        server_section cfg;
+        std::istringstream input(
+            "<?xml version=\"1.0\"?><!-- before --><root id=\"1\">"
+            "<!-- inside --><port>80</port></root><!-- after -->");
+        boost::application::load(boost::application::xml_config{}, input, cfg);
         CHECK(cfg.port == 80);
         CHECK(cfg.name == "unset");
     }
 
     {
-        boost::property_tree::ptree both;
-        both.put("left", "1");
-        both.put("right", "2");
+        // The document element is a member itself.
+        app_config cfg;
+        std::istringstream input("<server><port>80</port></server>");
+        boost::application::load(boost::application::xml_config{}, input, cfg);
+        CHECK(cfg.server.port == 80);
+    }
+
+    {
         server_section cfg;
-        cfg.port = 7;
-        boost::application::detail::read_described(both, cfg);
-        CHECK(cfg.port == 7);
+        std::istringstream input("<root><left>1</left><right>2</right></root>");
+        boost::application::load(boost::application::xml_config{}, input, cfg);
+        CHECK(cfg.port == 1);
         CHECK(cfg.name == "unset");
+    }
+
+    // A file that cannot be opened is an error. An empty one is not.
+    {
+        server_section cfg;
+        std::ifstream missing("/nonexistent/app.ini");
+        bool threw = false;
+        try {
+            boost::application::load(boost::application::ini_config{}, missing, cfg);
+        } catch (const boost::property_tree::ini_parser_error&) {
+            threw = true;
+        }
+        CHECK(threw);
+        CHECK(cfg.port == 1);
+
+        std::istringstream empty;
+        boost::application::load(boost::application::ini_config{}, empty, cfg);
+        CHECK(cfg.port == 1);
+    }
+
+    for (const auto load_missing : {
+             +[](std::istream& input) { boost::application::load(boost::application::ini_config{}, input); },
+             +[](std::istream& input) { boost::application::load(boost::application::json_config{}, input); },
+             +[](std::istream& input) { boost::application::load(boost::application::xml_config{}, input); }}) {
+        std::ifstream missing("/nonexistent/app");
+        bool threw = false;
+        try {
+            load_missing(missing);
+        } catch (const boost::property_tree::file_parser_error&) {
+            threw = true;
+        }
+        CHECK(threw);
     }
 
     return failures == 0 ? 0 : 1;
