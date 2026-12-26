@@ -11,6 +11,9 @@
 #include <boost/application.hpp>
 #define BOOST_TEST_MODULE AutoHandler
 #include <boost/test/unit_test.hpp>
+#if defined(BOOST_POSIX_API)
+#include "daemon_child.hpp"
+#endif
 
 using namespace boost;
 
@@ -23,7 +26,7 @@ public:
    }
 
    int operator()() {
-      return 0;
+      return 42;
    }
 
    bool stop() {
@@ -47,13 +50,20 @@ private:
 
 BOOST_AUTO_TEST_CASE(auto_handler)
 {   
-   application::context app_context;
-   application::auto_handler<myapp> app(app_context);
+   const auto launch_server = [] {
+      application::context app_context;
+      application::auto_handler<myapp> app(app_context);
 
-   boost::system::error_code ec;
+      boost::system::error_code ec;
+      int ret = application::launch<application::server>(app, app_context, ec);
+      return ec ? 1 : ret;
+   };
 
-   BOOST_CHECK(application::launch<application::server>(app, app_context, ec) == 0);
-   BOOST_CHECK(!ec.value());
+#if defined(BOOST_POSIX_API)
+   BOOST_CHECK_EQUAL(result_from_daemon(launch_server), 42);
+#else
+   BOOST_CHECK_EQUAL(launch_server(), 42);
+#endif
 
 }
 

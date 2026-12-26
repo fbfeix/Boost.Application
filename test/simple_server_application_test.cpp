@@ -11,6 +11,9 @@
 #include <boost/application.hpp>
 #define BOOST_TEST_MODULE SimpleServerApplication
 #include <boost/test/unit_test.hpp>
+#if defined(BOOST_POSIX_API)
+#include "daemon_child.hpp"
+#endif
 
 using namespace boost;
 
@@ -22,7 +25,7 @@ public:
    
    int operator()()
    {
-      return 0;
+      return 42;
    }
    
 private:
@@ -31,13 +34,12 @@ private:
 
 BOOST_AUTO_TEST_CASE(simple_server_application)
 {
+#if defined(BOOST_WINDOWS_API)   
    application::context app_context; 
    myapp app(app_context);
 
    boost::system::error_code ec;
-   int ret = application::launch<application::server>(app, app_context, ec);
-
-#if defined(BOOST_WINDOWS_API)   
+   application::launch<application::server>(app, app_context, ec);
 #if !defined(__MINGW32__)   
    // 1063 (0x427)
    // The service process could not connect to the service controller.
@@ -45,7 +47,14 @@ BOOST_AUTO_TEST_CASE(simple_server_application)
    // on windows we need run on SCM
 #endif
 #else
-   BOOST_CHECK(ret == 0);
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
+      application::context app_context;
+      myapp app(app_context);
+
+      boost::system::error_code ec;
+      int ret = application::launch<application::server>(app, app_context, ec);
+      return ec ? 1 : ret;
+   }), 42);
 #endif
 
 }

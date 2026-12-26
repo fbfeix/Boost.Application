@@ -16,7 +16,6 @@ using namespace boost;
 
 BOOST_AUTO_TEST_CASE(path_aspect)
 {
-   auto& argc = boost::unit_test::framework::master_test_suite().argc;
    auto& argv = boost::unit_test::framework::master_test_suite().argv;
 
    filesystem::path module_path_name;

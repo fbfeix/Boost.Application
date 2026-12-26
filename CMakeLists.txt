@@ -45,6 +45,30 @@ target_compile_definitions(server_example_contract PRIVATE
     "SERVER_EXAMPLE_SOURCE=\"${CMAKE_SOURCE_DIR}/example/simple_server_application.cpp\"")
 application_test(wasm_guard_test wasm_guard)
 
+add_library(unit_test_framework STATIC test/unit_test_framework.cpp)
+target_link_libraries(unit_test_framework PUBLIC Boost::headers)
+
+foreach(name
+        args_aspect
+        aspect_map
+        auto_app
+        auto_handler
+        auto_handler_global_context
+        ensure_single_instance
+        global_context
+        handler
+        launch
+        myexception
+        path_aspect
+        signal_binder
+        simple_common_application
+        simple_server_application
+        tunit)
+    application_test(${name}_test ${name}_test)
+    target_link_libraries(${name}_test PRIVATE unit_test_framework)
+endforeach()
+target_sources(tunit_test PRIVATE test/myapp.cpp)
+
 find_path(APPLICATION_OPENSSL_INCLUDE openssl/sha.h)
 find_library(APPLICATION_LIBCRYPTO crypto)
 find_path(APPLICATION_NETTLE_INCLUDE nettle/sha2.h)

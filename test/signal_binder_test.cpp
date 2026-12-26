@@ -7,6 +7,7 @@
 
 #define BOOST_APPLICATION_FEATURE_NS_SELECT_BOOST
 
+#include <atomic>
 #include <iostream>
 #include <boost/application.hpp>
 #define  BOOST_TEST_MODULE SignalBinder
@@ -17,7 +18,7 @@ using namespace boost;
 struct handler_test
 {
    int count_;
-   bool called_;
+   std::atomic<bool> called_;
    handler_test() : count_(0), called_(false) { }
 
    bool signal_handler1()
