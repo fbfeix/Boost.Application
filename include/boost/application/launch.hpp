@@ -85,7 +85,13 @@ namespace boost { namespace application {
 
       // we need that Application Mode start function, because in server
       // implementation, we need start it on a new thread.
-      return ApplicationMode(app, ct, cxt, ec).run();
+      ApplicationMode mode(app, ct, cxt, ec);
+
+      // e.g. the daemon could not be created. Running the application anyway
+      // would leave it in the foreground and without its signal thread.
+      if(ec) return 0;
+
+      return mode.run();
    }
 
    template <typename ApplicationMode, typename Application, 

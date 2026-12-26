@@ -98,6 +98,9 @@ namespace boost { namespace application {
             ec = last_error_code();
             return;
          }
+         if (ec) {
+            return;
+         }
          process_id_ = getpid();
          sb.start();
 #endif
@@ -138,8 +141,10 @@ namespace boost { namespace application {
             return;
          }
 
-         (void) dup(0);
-         (void) dup(0);
+         if (dup(0) != 1 || dup(0) != 2)
+         {
+            ec = boost::application::last_error_code();
+         }
       }
 
       int do_fork()
@@ -191,10 +196,11 @@ namespace boost { namespace application {
             if(!nochdir)
             {
                // go to a neutral corner. 
-               chdir("/");
+               if(chdir("/") != 0)
+                  status = -1;
             }
 
-            if(!noclose)
+            if(status == 0 && !noclose)
             {
                redirect_fds(ec);
             }
