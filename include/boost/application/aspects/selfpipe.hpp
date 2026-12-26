@@ -25,6 +25,7 @@
 
 // platform usage
 #if defined( BOOST_POSIX_API )
+#include <errno.h>
 #include <unistd.h>
 #include <fcntl.h>
 #endif
@@ -98,7 +99,14 @@ namespace boost { namespace application {
 
          void poke()
          {
-            write(fd_[writefd], "", 1);
+            // Called from signal handlers, so errno stays as it was. A full
+            // pipe is no failure: the reader already has something to read.
+            const int saved = errno;
+            ssize_t written;
+            do {
+               written = write(fd_[writefd], "", 1);
+            } while (written < 0 && errno == EINTR);
+            errno = saved;
          }
 
       private:

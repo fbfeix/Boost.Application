@@ -25,19 +25,49 @@ endfunction()
 
 application_test(aspect_map_contract_test aspect_map_contract)
 application_test(daemon_server_test daemon_server)
+application_test(launch_error_test launch_error)
+application_test(optimized_build_test optimized_build)
+target_compile_options(optimized_build PRIVATE -O2)
 application_test(ini_config_test ini_config)
 application_test(json_config_test json_config)
 application_test(xml_config_test xml_config)
 application_test(described_config_test described_config)
 application_test(instance_lock_test instance_lock)
+application_test(server_single_instance_test server_single_instance)
 application_test(update_test update)
 application_test(update_errors_test update_errors)
+application_test(update_delta_test update_delta)
+set_tests_properties(update_delta PROPERTIES TIMEOUT 60)
 application_test(single_instance_guard_test single_instance_guard)
 application_test(termination_request_test termination_request)
 application_test(server_example_contract_test server_example_contract)
 target_compile_definitions(server_example_contract PRIVATE
     "SERVER_EXAMPLE_SOURCE=\"${CMAKE_SOURCE_DIR}/example/simple_server_application.cpp\"")
 application_test(wasm_guard_test wasm_guard)
+
+add_library(unit_test_framework STATIC test/unit_test_framework.cpp)
+target_link_libraries(unit_test_framework PUBLIC Boost::headers)
+
+foreach(name
+        args_aspect
+        aspect_map
+        auto_app
+        auto_handler
+        auto_handler_global_context
+        ensure_single_instance
+        global_context
+        handler
+        launch
+        myexception
+        path_aspect
+        signal_binder
+        simple_common_application
+        simple_server_application
+        tunit)
+    application_test(${name}_test ${name}_test)
+    target_link_libraries(${name}_test PRIVATE unit_test_framework)
+endforeach()
+target_sources(tunit_test PRIVATE test/myapp.cpp)
 
 find_path(APPLICATION_OPENSSL_INCLUDE openssl/sha.h)
 find_library(APPLICATION_LIBCRYPTO crypto)

@@ -11,6 +11,9 @@
 #include <boost/application.hpp>
 #define BOOST_TEST_MODULE Launch
 #include <boost/test/unit_test.hpp>
+#if defined(BOOST_POSIX_API)
+#include "daemon_child.hpp"
+#endif
 
 using namespace boost;
 
@@ -268,88 +271,96 @@ BOOST_AUTO_TEST_CASE(launch_test)
 
 #elif defined( BOOST_POSIX_API )
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       
       application::context cxt;
       myapp2 app(cxt);
 
-      BOOST_CHECK(!application::launch<application::server>(app, cxt));
-   }
+      bool ok = !application::launch<application::server>(app, cxt);
+      return ok ? 42 : 1;
+   }), 42);
 
-    {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       myapp app;
       application::global_context::create();
 
-      BOOST_CHECK(!application::launch<application::server>(app, application::global_context::get()));
+      bool ok = !application::launch<application::server>(app, application::global_context::get());
 
       application::global_context::destroy();
-   }
+      return ok ? 42 : 1;
+   }), 42);
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       application::context cxt;
       myapp2 app(cxt);
 
       boost::system::error_code ec;
-      BOOST_CHECK(!application::launch<application::server>(app, cxt, ec));
-      BOOST_CHECK(!ec);
-   }
+      bool ok = !application::launch<application::server>(app, cxt, ec);
+      ok = ok && !ec;
+      return ok ? 42 : 1;
+   }), 42);
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       myapp app;
       application::global_context::create();
 
       boost::system::error_code ec;
-      BOOST_CHECK(!application::launch<application::server>(app, application::global_context::get(), ec));
-      BOOST_CHECK(!ec);
+      bool ok = !application::launch<application::server>(app, application::global_context::get(), ec);
+      ok = ok && !ec;
 
       application::global_context::destroy();
-   }
+      return ok ? 42 : 1;
+   }), 42);
 
    // sm
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       
       application::context cxt;
       myapp2 app(cxt);
       
       my_signal_manager sm(cxt);
 
-      BOOST_CHECK(!application::launch<application::server>(app, sm, cxt));
-   }
+      bool ok = !application::launch<application::server>(app, sm, cxt);
+      return ok ? 42 : 1;
+   }), 42);
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       myapp app;
       application::global_context::create();
 
       my_signal_manager sm(*application::global_context::get().get());
 
-      BOOST_CHECK(!application::launch<application::server>(app, sm, application::global_context::get()));
+      bool ok = !application::launch<application::server>(app, sm, application::global_context::get());
 
       application::global_context::destroy();
-   }
+      return ok ? 42 : 1;
+   }), 42);
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       application::context cxt;
       myapp2 app(cxt);
       
       my_signal_manager sm(cxt);
 
       boost::system::error_code ec;
-      BOOST_CHECK(!application::launch<application::server>(app, sm, cxt, ec));
-      BOOST_CHECK(!ec);
-   }
+      bool ok = !application::launch<application::server>(app, sm, cxt, ec);
+      ok = ok && !ec;
+      return ok ? 42 : 1;
+   }), 42);
 
-   {
+   BOOST_CHECK_EQUAL(result_from_daemon([] {
       myapp app;
       application::global_context::create();
       my_signal_manager sm(*application::global_context::get().get());
 
       boost::system::error_code ec;
-      BOOST_CHECK(!application::launch<application::server>(app, sm, application::global_context::get(), ec));
-      BOOST_CHECK(!ec);
+      bool ok = !application::launch<application::server>(app, sm, application::global_context::get(), ec);
+      ok = ok && !ec;
 
       application::global_context::destroy();
-   }
+      return ok ? 42 : 1;
+   }), 42);
 
 #endif
 

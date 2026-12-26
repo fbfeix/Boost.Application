@@ -80,11 +80,7 @@ shared_ptr<my_msg_aspect_test> my_msg_aspect_test_reduction_function(
 shared_ptr<my_sum_aspect_test> my_sum_aspect_test_reduction_function(
    shared_ptr<my_sum_aspect_test> lhs, shared_ptr<my_sum_aspect_test> rhs)
 {
-   shared_ptr<my_sum_aspect_test> temp(boost::make_shared<my_sum_aspect_test>(1, 1));
-
-   temp->add(rhs->get());
-
-   return temp;
+   return boost::make_shared<my_sum_aspect_test>(lhs->get(), rhs->get());
 }
 
 template<int LOOP_INTERACTIONS = 100>
@@ -107,6 +103,9 @@ public:
    {
       // wait for them
       group_.join_all();
+      // insert_sleep_aspect1 may run last and leave its aspect behind.
+      BOOST_CHECK(!my_aspect_map_.find<my_sum_aspect_test>());
+      my_aspect_map_.erase<my_msg_aspect_test>();
       BOOST_CHECK(my_aspect_map_.size() == 0);
    }
 
@@ -121,9 +120,10 @@ public:
 
          if(res)
          {
-            BOOST_CHECK(res->say_hi() == "HI");
+            // find_and_access may have reduced it to "HI : HI" before.
+            BOOST_CHECK(res->say_hi().compare(0, 2, "HI") == 0);
 
-            boost::this_thread::sleep(boost::posix_time::milliseconds(i*(3+1)));
+            boost::this_thread::sleep(boost::posix_time::milliseconds(i % 4));
 
             my_aspect_map_.erase<my_msg_aspect_test>(guard);
          }
@@ -139,7 +139,7 @@ public:
 
          my_aspect_map_.insert<my_msg_aspect_test>(boost::make_shared<my_msg_aspect_test>("HI"), guard);
 
-         boost::this_thread::sleep(boost::posix_time::milliseconds(i+10));
+         boost::this_thread::sleep(boost::posix_time::milliseconds(i % 3));
 
          my_aspect_map_.erase<my_msg_aspect_test>(guard);
       }
@@ -153,7 +153,7 @@ public:
 
          my_aspect_map_.insert<my_sum_aspect_test>(boost::make_shared<my_sum_aspect_test>(1,1), guard);
 
-         boost::this_thread::sleep(boost::posix_time::milliseconds(i+15));
+         boost::this_thread::sleep(boost::posix_time::milliseconds(i % 5));
 
          my_aspect_map_.erase<my_sum_aspect_test>(guard);
       }
@@ -170,7 +170,7 @@ public:
          {
             my_aspect_map_.insert<my_msg_aspect_test>(boost::make_shared<my_msg_aspect_test>("HI"), guard);
 
-            boost::this_thread::sleep(boost::posix_time::milliseconds(i+5));
+            boost::this_thread::sleep(boost::posix_time::milliseconds(i % 2));
          }
       }
    }

@@ -30,6 +30,7 @@
 #include <cstdlib>
 
 #include <fcntl.h>
+#include <sys/file.h>
 #include <unistd.h>
 
 namespace boost { namespace application {
@@ -44,7 +45,7 @@ namespace boost { namespace application {
       typedef std::basic_string<char_type> string_type;
 
       limit_single_instance_impl_()
-         : owns_lock_(false)
+         : another_instance_(false)
          , fd_(-1)
       {
       }
@@ -54,46 +55,58 @@ namespace boost { namespace application {
          release();
       }
 
-      // Returns true when another process already holds the lock.
+      // Returns true when an instance already holds the lock. That includes
+      // this object: a second lock() reports the instance it holds itself.
+      //
+      // flock belongs to the open file, not to the process. The daemon of
+      // server mode inherits it across both forks, and a second descriptor in
+      // the same process conflicts. A fcntl lock does neither. O_CLOEXEC lets
+      // a re-executed program take the lock again.
       bool lock(const uuids::uuid& instance_id, boost::system::error_code &ec)
       {
 #if BOOST_APPLICATION_WASM
          (void)instance_id;
          (void)ec;
-         owns_lock_ = false;
+         another_instance_ = false;
          return false;
 #else
+         if (fd_ >= 0) {
+            another_instance_ = true;
+            return true;
+         }
+
+         another_instance_ = false;
          name_ =
             boost::to_upper_copy(boost::lexical_cast<string_type>(instance_id));
          const boost::filesystem::path path =
             boost::filesystem::temp_directory_path() /
             (string_type("boost.application.") + name_ + ".lock");
 
-         fd_ = ::open(path.c_str(), O_CREAT | O_RDWR, 0600);
-         if (fd_ < 0) {
+         const int fd = ::open(path.c_str(),
+            O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+         if (fd < 0) {
             ec = last_error_code();
-            owns_lock_ = false;
             return false;
          }
 
-         struct flock lock = {};
-         lock.l_type = F_WRLCK;
-         lock.l_whence = SEEK_SET;
-         if (::fcntl(fd_, F_SETLK, &lock) == 0) {
-            owns_lock_ = false;
+         int locked;
+         do {
+            locked = ::flock(fd, LOCK_EX | LOCK_NB);
+         } while (locked != 0 && errno == EINTR);
+
+         if (locked == 0) {
+            fd_ = fd;
             return false;
          }
 
          const int error = errno;
-         ::close(fd_);
-         fd_ = -1;
-         if (error == EAGAIN || error == EACCES) {
-            owns_lock_ = true;
+         ::close(fd);
+         if (error == EWOULDBLOCK) {
+            another_instance_ = true;
             return true;
          }
 
          ec = boost::system::error_code(error, boost::system::system_category());
-         owns_lock_ = false;
          return false;
 #endif
       }
@@ -105,18 +118,18 @@ namespace boost { namespace application {
             ::close(fd_);
             fd_ = -1;
          }
-         owns_lock_ = false;
+         another_instance_ = false;
       }
 
       bool is_another_instance_running()
       {
-         return owns_lock_;
+         return another_instance_;
       }
 
    private:
 
       string_type name_;
-      bool owns_lock_;
+      bool another_instance_;
       int fd_;
    };
 

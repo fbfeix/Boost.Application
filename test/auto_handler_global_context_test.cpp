@@ -11,6 +11,9 @@
 #include <boost/application.hpp>
 #define BOOST_TEST_MODULE AutoHandlerGlobalContext
 #include <boost/test/unit_test.hpp>
+#if defined(BOOST_POSIX_API)
+#include "daemon_child.hpp"
+#endif
 
 using namespace boost;
 
@@ -27,7 +30,7 @@ public:
    }
 
    int operator()() {
-      return 0;
+      return 42;
    }
 
    bool stop() {
@@ -50,18 +53,27 @@ private:
 
 BOOST_AUTO_TEST_CASE(auto_handler_global_context)
 {   
-   system::error_code ec;
+   const auto launch_server = [] {
+      system::error_code ec;
+      application::global_context_ptr app_context = application::global_context::create(ec);
+      if(ec) return 1;
 
-   application::global_context_ptr app_context = application::global_context::create(ec);
-   BOOST_CHECK(!ec.value());
+      int ret = 0;
+      {
+         application::auto_handler<myapp> app(app_context);
+         ret = application::launch<application::server>(app, app_context, ec);
+         if(ec) return 2;
+      }
 
-   application::auto_handler<myapp> app(app_context);
+      application::global_context::destroy(ec);
+      return ec ? 3 : ret;
+   };
 
-   BOOST_CHECK(application::launch<application::server>(app, app_context, ec) == 0);
-   BOOST_CHECK(!ec.value());
-
-   application::global_context::destroy(ec);
-   BOOST_CHECK(!ec.value());
+#if defined(BOOST_POSIX_API)
+   BOOST_CHECK_EQUAL(result_from_daemon(launch_server), 42);
+#else
+   BOOST_CHECK_EQUAL(launch_server(), 42);
+#endif
 
 }
 

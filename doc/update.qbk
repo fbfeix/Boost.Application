@@ -8,7 +8,11 @@
 
 Include `<boost/application/aspects/update.hpp>` only in the translation unit that installs a package. The umbrella header does not pull it in.
 
-The caller supplies the bytes. A file, a download or a neighbouring process can fill the stream. The library checks the package, writes a temporary file beside the destination and renames it into place. A failed check leaves the destination unchanged. The previous permissions are kept.
+The caller supplies the bytes. A file, a download or a neighbouring process can fill the stream. The library checks the package, writes a temporary file beside the destination and renames it into place. The temporary file is new, has an unpredictable name and is private to the user of the process until the hash has been checked and the bytes are written. A failed check leaves the destination unchanged. The previous permissions are kept.
+
+[h4 Trust]
+
+The hash finds a damaged package. It does not prove who built it: whoever can change the package can also change the hash inside it. The library does not check a signature. When a package comes over a network, verify a signature over the package bytes with a key the application already has, and call `install` only after that. HTTPS protects the transfer, not a compromised server.
 
 [h4 Hash]
 
@@ -59,6 +63,8 @@ service.restart();
 payload
 ```
 
-A delta payload is a sequence of operations. `1` is followed by a little-endian offset and length copied from the current file. `2` is followed by a little-endian length and that many new bytes. One operation may not grow the result past `update_limits::max_bytes`, which defaults to 64 MiB.
+A delta payload is a sequence of operations. `1` is followed by a little-endian offset and length copied from the current file. `2` is followed by a little-endian length and that many new bytes. One operation may not grow the result past `update_limits::max_bytes`, which defaults to 64 MiB. The current file may not be larger than that either. `install` stops reading a full package after `max_bytes` and the header. A delta may be up to three times as large, because many short copies cost more than the bytes they stand for.
+
+`pack` compares at most 64 places in the current file for each position, so a delta is not always the smallest possible one. It needs about six times the size of the current file in memory.
 
 [endsect]
