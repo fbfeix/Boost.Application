@@ -41,7 +41,12 @@ namespace boost { namespace application {
    inline constexpr unsigned char update_kind_full = 1;
    inline constexpr unsigned char update_kind_delta = 2;
    inline constexpr std::size_t update_header_size = 38;
+   // The operation byte and the length in front of inserted bytes.
+   inline constexpr std::size_t update_insert_header_size = 9;
 
+   // max_bytes bounds the installed file, the current file and the package
+   // payload. A payload may exceed it by update_insert_header_size: that is a
+   // delta that inserts the whole file.
    struct update_limits {
       std::size_t max_bytes = 64u * 1024u * 1024u;
    };

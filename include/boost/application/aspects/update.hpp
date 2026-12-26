@@ -14,6 +14,10 @@
 // temporary file next to the destination, and renames it into place.
 // A failing check leaves the destination unchanged.
 //
+// The SHA-256 finds damage. It does not prove who built the package: whoever
+// can change the package can change the hash. Check a signature of the package
+// bytes before install() when they come over a network.
+//
 // application_sha256 is the compile-time digest. It is a constexpr function
 // object. pack and install take that object; the default overloads pass
 // application_sha256. An explicit BOOST_APPLICATION_SHA256_* macro wins.
@@ -39,7 +43,6 @@
 #include <cstring>
 #include <fstream>
 #include <istream>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -47,6 +50,8 @@
 
 #if defined(BOOST_POSIX_API)
 #   include <fcntl.h>
+#   include <stdlib.h>
+#   include <sys/stat.h>
 #   include <unistd.h>
 #elif defined(BOOST_WINDOWS_API)
 #   include <process.h>
@@ -54,21 +59,65 @@
 
 namespace boost { namespace application { namespace detail {
 
-   inline void durable_file(const filesystem::path& path) {
 #if defined(BOOST_POSIX_API)
-      const int fd = ::open(path.c_str(), O_RDONLY);
+   // Creates a new file beside the destination. mkstemp picks an unused name,
+   // does not follow a link, and opens with mode 0600 whatever the umask is.
+   // The daemon runs with umask 0: another user who could open the file here
+   // would be able to change it after the hash was checked.
+   inline filesystem::path write_temporary(const filesystem::path& destination,
+      std::string_view bytes, filesystem::perms mode)
+   {
+      std::string name = destination.string() + ".baup-XXXXXX";
+      const int fd = ::mkstemp(name.data());
       if (fd < 0) {
-         throw std::runtime_error("cannot sync update");
+         throw std::runtime_error("cannot write update");
       }
-      const int synced = ::fsync(fd);
-      ::close(fd);
-      if (synced != 0) {
-         throw std::runtime_error("cannot sync update");
+      ::fcntl(fd, F_SETFD, FD_CLOEXEC);
+
+      const char* cursor = bytes.data();
+      std::size_t left = bytes.size();
+      bool written = true;
+      while (written && left > 0) {
+         const ssize_t count = ::write(fd, cursor, left);
+         if (count > 0) {
+            cursor += count;
+            left -= static_cast<std::size_t>(count);
+         } else if (count == 0 || errno != EINTR) {
+            written = false;
+         }
       }
-#else
-      (void)path;
-#endif
+      written = written && ::fchmod(fd, static_cast<mode_t>(mode)) == 0;
+      written = written && ::fsync(fd) == 0;
+      written = ::close(fd) == 0 && written;
+      if (!written) {
+         ::unlink(name.c_str());
+         throw std::runtime_error("cannot write update");
+      }
+      return name;
    }
+#else
+   inline filesystem::path write_temporary(const filesystem::path& destination,
+      std::string_view bytes, filesystem::perms mode)
+   {
+      filesystem::path temporary = destination;
+      temporary += filesystem::unique_path(".baup-%%%%%%%%%%%%");
+      std::ofstream output(temporary.string(), std::ios::binary | std::ios::trunc);
+      if (!output) {
+         throw std::runtime_error("cannot write update");
+      }
+      output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+      output.close();
+      boost::system::error_code error;
+      if (output) {
+         filesystem::permissions(temporary, mode, error);
+      }
+      if (!output || error) {
+         filesystem::remove(temporary, error);
+         throw std::runtime_error("cannot write update");
+      }
+      return temporary;
+   }
+#endif
 
    inline void replace_file(const filesystem::path& destination, std::string_view bytes) {
       filesystem::perms mode =
@@ -78,39 +127,40 @@ namespace boost { namespace application { namespace detail {
          mode = filesystem::status(destination).permissions();
       }
 
-      filesystem::path temporary = destination;
-      temporary += ".baup-new";
-      {
-         std::ofstream output(temporary.string(), std::ios::binary | std::ios::trunc);
-         if (!output) {
-            throw std::runtime_error("cannot write update");
-         }
-         output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-         output.close();
-         if (!output) {
-            filesystem::remove(temporary);
-            throw std::runtime_error("cannot write update");
-         }
-      }
-
-      try {
-         durable_file(temporary);
-         filesystem::permissions(temporary, mode);
-         filesystem::rename(temporary, destination);
-      } catch (...) {
+      const filesystem::path temporary = write_temporary(destination, bytes, mode);
+      boost::system::error_code error;
+      filesystem::rename(temporary, destination, error);
+      if (error) {
          boost::system::error_code remove_error;
          filesystem::remove(temporary, remove_error);
-         throw;
+         throw filesystem::filesystem_error("cannot replace file", temporary, destination, error);
       }
    }
 
-   inline std::string read_stream(std::istream& input) {
-      std::ostringstream text;
-      text << input.rdbuf();
+   // Stops as soon as the package cannot fit any more. The bytes may come from
+   // a download, so the sender does not decide how much memory is used.
+   inline std::string read_package(std::istream& input, update_limits limits) {
       if (!input && !input.eof()) {
          throw std::runtime_error("cannot read update");
       }
-      return text.str();
+      constexpr std::size_t overhead = update_header_size + update_insert_header_size;
+      constexpr std::size_t most = static_cast<std::size_t>(-1);
+      const std::size_t limit =
+         limits.max_bytes > most - overhead ? most : limits.max_bytes + overhead;
+
+      std::string bytes;
+      std::vector<char> block(64u * 1024u);
+      for (;;) {
+         const std::size_t count = static_cast<std::size_t>(input.rdbuf()->sgetn(
+            block.data(), static_cast<std::streamsize>(block.size())));
+         if (count == 0) {
+            return bytes;
+         }
+         if (count > limit - bytes.size()) {
+            throw std::runtime_error("update is larger than the limit");
+         }
+         bytes.append(block.data(), count);
+      }
    }
 
    inline std::string read_limited(const filesystem::path& path, std::size_t max_bytes) {
@@ -176,7 +226,7 @@ namespace boost { namespace application {
    void install(full_update, std::istream& package, const filesystem::path& destination,
       const Hash& hash, update_limits limits = {})
    {
-      const std::string bytes = detail::read_stream(package);
+      const std::string bytes = detail::read_package(package, limits);
       const std::string image = detail::image_from_package(bytes, update_kind_full, {}, limits, hash);
       detail::replace_file(destination, image);
    }
@@ -191,7 +241,7 @@ namespace boost { namespace application {
    void install(delta_update, std::istream& package, const filesystem::path& current,
       const filesystem::path& destination, const Hash& hash, update_limits limits = {})
    {
-      const std::string bytes = detail::read_stream(package);
+      const std::string bytes = detail::read_package(package, limits);
       const std::string source = detail::read_limited(current, limits.max_bytes);
       const std::string image = detail::image_from_package(bytes, update_kind_delta, source, limits, hash);
       detail::replace_file(destination, image);
@@ -208,7 +258,7 @@ namespace boost { namespace application {
    void install(std::istream& package, const filesystem::path& destination,
       const filesystem::path& current, const Hash& hash, update_limits limits = {})
    {
-      const std::string bytes = detail::read_stream(package);
+      const std::string bytes = detail::read_package(package, limits);
       if (bytes.size() < update_header_size) {
          throw std::invalid_argument("not an update package");
       }
